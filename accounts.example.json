@@ -1,0 +1,14 @@
+{
+  "defaults": {
+    "host": "bagelsmp.com",
+    "port": 19132,
+    "balanceCommand": "/bal",
+    "shardsCommand": "/shards",
+    "statsEvery": 60
+  },
+  "accounts": [
+    { "name": "bot1" },
+    { "name": "bot2", "host": "bagelsmp.com", "port": 19132, "onJoin": ["/server survival"] },
+    { "name": "bot3", "autoConnect": false }
+  ]
+}

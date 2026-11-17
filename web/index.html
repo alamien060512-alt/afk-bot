@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bot Control</title>
+<style>
+  :root { --bg:#12141a; --card:#1b1e27; --line:#2a2e3b; --text:#e6e8ee; --dim:#8b91a3; --ok:#3ecf8e; --warn:#f5b73d; --bad:#ef5b5b; --blue:#5b9cf5; }
+  @media (prefers-color-scheme: light) { :root { --bg:#f3f4f8; --card:#fff; --line:#dde0ea; --text:#1b1e27; --dim:#667; } }
+  * { box-sizing:border-box }
+  body { margin:0; background:var(--bg); color:var(--text); font:14px/1.4 system-ui,sans-serif; padding:16px; max-width:1200px; margin-inline:auto }
+  h1 { font-size:20px; margin:0 0 12px } h2 { font-size:13px; color:var(--dim); text-transform:uppercase; letter-spacing:.06em; margin:20px 0 8px }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(300px,1fr)); gap:12px }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:14px }
+  .head { display:flex; justify-content:space-between; align-items:center; gap:8px }
+  .name { font-weight:600; font-size:16px }
+  .badge { font-size:11px; padding:2px 8px; border-radius:99px; border:1px solid currentColor }
+  .online{color:var(--ok)} .connecting,.login{color:var(--warn)} .offline{color:var(--dim)} .error{color:var(--bad)}
+  .srv { color:var(--dim); font-size:12px; margin:2px 0 10px; word-break:break-all }
+  .stats { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:10px }
+  .stat { background:var(--bg); border-radius:8px; padding:8px 10px } .stat b { display:block; font-size:18px; font-variant-numeric:tabular-nums }
+  .stat span { font-size:11px; color:var(--dim) }
+  .login-box { background:#f5b73d22; border:1px solid var(--warn); border-radius:8px; padding:8px 10px; margin-bottom:10px }
+  .login-box code { font-size:18px; font-weight:700; letter-spacing:.1em }
+  .row { display:flex; gap:6px; margin-top:6px; flex-wrap:wrap }
+  input, select, button { font:inherit; color:var(--text); background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:6px 9px }
+  input { flex:1; min-width:0 } button { cursor:pointer } button:hover { border-color:var(--blue) }
+  button.primary { background:var(--blue); border-color:var(--blue); color:#fff } button.danger:hover { border-color:var(--bad); color:var(--bad) }
+  .log { background:#000; color:#9fe8b8; font:12px/1.35 ui-monospace,monospace; border-radius:8px; padding:8px; height:260px; overflow:auto; white-space:pre-wrap; word-break:break-word }
+  .log .b { color:var(--blue) } .log .t { color:#667 }
+  .out { font:12px ui-monospace,monospace; color:var(--dim); margin-top:6px; white-space:pre-wrap }
+  .out .e { color:var(--bad) }
+  label.chk { display:inline-flex; align-items:center; gap:4px; background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:4px 8px; cursor:pointer }
+  label.chk input { flex:none }
+  .empty { color:var(--dim); padding:20px; text-align:center }
+</style>
+</head>
+<body>
+<h1>Bot Control</h1>
+
+<div class="grid" id="bots"></div>
+<div class="empty" id="empty" hidden>No accounts yet. Add one below (max <span id="max">5</span>).</div>
+
+<h2>Run a command</h2>
+<div class="card">
+  <div class="row" id="targets"></div>
+  <div class="row">
+    <input id="cmd" placeholder="/bal   or   /pay Steve 100   or   a chat message" autocomplete="off">
+    <button class="primary" id="run">Run</button>
+  </div>
+  <div class="out" id="out"></div>
+  <div style="color:var(--dim);font-size:12px;margin-top:6px">Starts with <code>/</code> = server command. Anything else = chat. <code>connect</code>, <code>disconnect</code>, <code>reconnect</code> control the bot itself. Different command per bot: use each bot's own box above.</div>
+</div>
+
+<h2>Add account</h2>
+<div class="card">
+  <div class="row">
+    <input id="n-name" placeholder="name (e.g. bot1)" maxlength="24">
+    <input id="n-host" placeholder="server (default bagelsmp.com)">
+    <input id="n-port" placeholder="port (19132)" style="max-width:110px">
+    <button class="primary" id="add">Add</button>
+  </div>
+  <div class="out" id="add-out"></div>
+</div>
+
+<h2>Activity (all bots)</h2>
+<div class="log" id="feed"></div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const fmt = (n) => n == null ? '-' : Number(n).toLocaleString('en-US', { maximumFractionDigits: 2 });
+const ago = (t) => { if (!t) return 'never'; const s = Math.round((Date.now() - t) / 1000); return s < 60 ? s + 's ago' : s < 3600 ? Math.round(s / 60) + 'm ago' : Math.round(s / 3600) + 'h ago'; };
+const dur = (ms) => { const s = Math.floor(ms / 1000), h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60); return h ? `${h}h ${m}m` : `${m}m ${s % 60}s`; };
+
+async function api(path, method = 'GET', body) {
+  const r = await fetch(path, { method, headers: body ? { 'Content-Type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || r.statusText);
+  return j;
+}
+function showResults(box, results) {
+  box.textContent = '';
+  for (const r of results) box.append(el('div', r.ok ? '' : 'e', `[${r.bot}] ${r.ok ? r.result : 'ERROR ' + r.error}`), );
+}
+async function runCmd(target, command, box) {
+  if (!command.trim()) return;
+  try { showResults(box, (await api('/api/command', 'POST', { target, command })).results); }
+  catch (e) { box.textContent = 'error: ' + e.message; }
+}
+
+let seq = 0, built = '';
+const cards = {};
+
+function buildCard(b) {
+  const c = el('div', 'card'); c.dataset.name = b.name;
+  const head = el('div', 'head'); const nm = el('span', 'name', b.name); const badge = el('span', 'badge');
+  head.append(nm, badge);
+  const srv = el('div', 'srv');
+  const login = el('div', 'login-box'); login.hidden = true;
+  const stats = el('div', 'stats');
+  const mk = (label) => { const s = el('div', 'stat'); const v = el('b'); const l = el('span'); s.append(v, l); stats.append(s); return { v, l, label }; };
+  const money = mk('Money'), shards = mk('Shards'), up = mk('Uptime'), st = mk('Server');
+  const r1 = el('div', 'row'); const ci = el('input'); ci.placeholder = `command for ${b.name}`; const go = el('button', 'primary', 'Run');
+  r1.append(ci, go);
+  const r2 = el('div', 'row');
+  const btn = (t, cls, fn) => { const x = el('button', cls, t); x.onclick = fn; r2.append(x); return x; };
+  btn('Connect', '', () => runCmd(b.name, 'connect', out));
+  btn('Disconnect', '', () => runCmd(b.name, 'disconnect', out));
+  btn('Log', '', async () => { const j = await api('/api/log/' + encodeURIComponent(b.name)); lg.hidden = !lg.hidden; lg.textContent = j.log.map((l) => new Date(l.t).toLocaleTimeString() + ' ' + l.m).join('\n'); lg.scrollTop = 1e9; });
+  btn('Remove', 'danger', async () => { if (confirm(`Remove ${b.name}?`)) { try { await api('/api/accounts/' + encodeURIComponent(b.name), 'DELETE'); refresh(true); } catch (e) { out.textContent = e.message; } } });
+  const r3 = el('div', 'row'); const hi = el('input'); hi.placeholder = 'server ip / domain'; const pi = el('input'); pi.placeholder = 'port'; pi.style.maxWidth = '80px';
+  const sv = el('button', '', 'Set server'); r3.append(hi, pi, sv);
+  const out = el('div', 'out'); const lg = el('div', 'log'); lg.hidden = true; lg.style.height = '180px';
+  go.onclick = () => { runCmd(b.name, ci.value, out); ci.value = ''; };
+  ci.onkeydown = (e) => { if (e.key === 'Enter') go.click(); };
+  sv.onclick = async () => { try { await api('/api/server', 'POST', { target: b.name, host: hi.value, port: pi.value }); out.textContent = 'saved. Press Disconnect then Connect to use the new server.'; hi.value = pi.value = ''; refresh(true); } catch (e) { out.textContent = e.message; } };
+  c.append(head, srv, login, stats, r1, r2, r3, out, lg);
+  cards[b.name] = { c, badge, srv, login, money, shards, up, st };
+  return c;
+}
+
+function update(b) {
+  const k = cards[b.name];
+  k.badge.textContent = b.status === 'login' ? 'sign-in needed' : b.status; k.badge.className = 'badge ' + b.status;
+  k.srv.textContent = `${b.host}:${b.port}`;
+  k.money.v.textContent = b.money == null ? '-' : '$' + fmt(b.money); k.money.l.textContent = 'Money · ' + ago(b.moneyAt);
+  k.shards.v.textContent = fmt(b.shards); k.shards.l.textContent = 'Shards · ' + ago(b.shardsAt);
+  k.up.v.textContent = b.status === 'online' ? dur(b.uptime) : '-'; k.up.l.textContent = 'Online for';
+  k.st.v.textContent = b.status; k.st.l.textContent = 'Status';
+  if (b.loginCode) {
+    k.login.hidden = false; k.login.textContent = '';
+    const a = el('a', '', b.loginCode.url); a.href = b.loginCode.url; a.target = '_blank'; a.rel = 'noopener';
+    k.login.append('Sign in: open ', a, ' and enter ', el('code', '', b.loginCode.code));
+  } else k.login.hidden = true;
+}
+
+function sync(bots, max) {
+  $('max').textContent = max;
+  $('empty').hidden = bots.length > 0;
+  const key = bots.map((b) => b.name).join('|');
+  if (key !== built) {                                   // bots added or removed: rebuild the cards and the target picker
+    built = key;
+    for (const k of Object.keys(cards)) delete cards[k];
+    $('bots').textContent = ''; bots.forEach((b) => $('bots').append(buildCard(b)));
+    const t = $('targets'); t.textContent = '';
+    const all = el('label', 'chk'); const ai = el('input'); ai.type = 'checkbox'; ai.checked = true; ai.id = 't-all'; all.append(ai, 'all bots'); t.append(all);
+    ai.onchange = () => t.querySelectorAll('.one').forEach((x) => { x.checked = false; });
+    bots.forEach((b, i) => { const l = el('label', 'chk'); const x = el('input', 'one'); x.type = 'checkbox'; x.value = b.name; x.onchange = () => { if (x.checked) ai.checked = false; else if (![...t.querySelectorAll('.one')].some((y) => y.checked)) ai.checked = true; }; l.append(x, `${i + 1} ${b.name}`); t.append(l); });
+  }
+  bots.forEach(update);
+}
+
+async function refresh(force) {
+  try {
+    const j = await api('/api/state?since=' + (force ? 0 : seq));
+    sync(j.bots, j.max);
+    const feed = $('feed'), stick = feed.scrollTop + feed.clientHeight >= feed.scrollHeight - 30;
+    if (force) feed.textContent = '';
+    for (const e of j.events) { const d = el('div'); d.append(el('span', 't', new Date(e.t).toLocaleTimeString() + ' '), el('span', 'b', `[${e.bot}] `), e.m); feed.append(d); }
+    while (feed.childNodes.length > 400) feed.firstChild.remove();
+    if (stick) feed.scrollTop = feed.scrollHeight;
+    seq = j.seq;
+  } catch (e) { /* server restarting: try again next tick */ }
+}
+
+$('run').onclick = () => {
+  const picked = [...document.querySelectorAll('#targets .one:checked')].map((x) => x.value);
+  const target = $('t-all') && $('t-all').checked || !picked.length ? 'all' : picked.join(',');
+  runCmd(target, $('cmd').value, $('out')); $('cmd').value = '';
+};
+$('cmd').onkeydown = (e) => { if (e.key === 'Enter') $('run').click(); };
+$('add').onclick = async () => {
+  try { const a = await api('/api/accounts', 'POST', { name: $('n-name').value.trim(), host: $('n-host').value.trim(), port: $('n-port').value.trim() }); $('add-out').textContent = `added ${a.name}. Watch its card for the Microsoft sign-in code.`; $('n-name').value = $('n-host').value = $('n-port').value = ''; refresh(true); }
+  catch (e) { $('add-out').textContent = 'error: ' + e.message; }
+};
+refresh(true); setInterval(refresh, 2000);
+</script>
+</body>
+</html>
