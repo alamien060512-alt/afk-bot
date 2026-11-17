@@ -32,14 +32,12 @@
   .out .e { color:var(--bad) }
   label.chk { display:inline-flex; align-items:center; gap:4px; background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:4px 8px; cursor:pointer }
   label.chk input { flex:none }
-  a.btnlink { display:inline-block; margin-top:8px; background:var(--blue); color:#fff; padding:7px 12px; border-radius:6px; text-decoration:none; font-weight:600 }
   .empty { color:var(--dim); padding:20px; text-align:center }
 </style>
 </head>
 <body>
 <h1>Bot Control</h1>
 
-<div class="login-box" id="banner" hidden style="margin-bottom:12px;font-size:15px"></div>
 <div class="grid" id="bots"></div>
 <div class="empty" id="empty" hidden>No accounts yet. Add one below (max <span id="max">5</span>).</div>
 
@@ -57,13 +55,12 @@
 <h2>Add account</h2>
 <div class="card">
   <div class="row">
-    <input id="n-name" placeholder="label for this bot (e.g. bot1)" maxlength="24">
+    <input id="n-name" placeholder="name (e.g. bot1)" maxlength="24">
     <input id="n-host" placeholder="server (default bagelsmp.com)">
     <input id="n-port" placeholder="port (19132)" style="max-width:110px">
     <button class="primary" id="add">Add</button>
   </div>
   <div class="out" id="add-out"></div>
-  <div style="color:var(--dim);font-size:12px;margin-top:6px">The name is only a label, not your Microsoft login. After adding, a <b>Sign in with Microsoft</b> button appears on the bot's card: click it, sign in with that bot's Microsoft/Xbox account, and it joins the server.</div>
 </div>
 
 <h2>Activity (all bots)</h2>
@@ -133,9 +130,8 @@ function update(b) {
   k.st.v.textContent = b.status; k.st.l.textContent = 'Status';
   if (b.loginCode) {
     k.login.hidden = false; k.login.textContent = '';
-    const url = b.loginCode.url + '?otc=' + encodeURIComponent(b.loginCode.code);
-    const a = el('a', 'btnlink', 'Sign in with Microsoft'); a.href = url; a.target = '_blank'; a.rel = 'noopener';
-    k.login.append('Sign in this bot: click the button, log in with its Microsoft/Xbox account. Code: ', el('code', '', b.loginCode.code), el('div', 'row'), a);
+    const a = el('a', '', b.loginCode.url); a.href = b.loginCode.url; a.target = '_blank'; a.rel = 'noopener';
+    k.login.append('Sign in: open ', a, ' and enter ', el('code', '', b.loginCode.code));
   } else k.login.hidden = true;
 }
 
@@ -153,9 +149,6 @@ function sync(bots, max) {
     bots.forEach((b, i) => { const l = el('label', 'chk'); const x = el('input', 'one'); x.type = 'checkbox'; x.value = b.name; x.onchange = () => { if (x.checked) ai.checked = false; else if (![...t.querySelectorAll('.one')].some((y) => y.checked)) ai.checked = true; }; l.append(x, `${i + 1} ${b.name}`); t.append(l); });
   }
   bots.forEach(update);
-  const need = bots.filter((b) => b.loginCode).map((b) => b.name);
-  const bn = $('banner'); bn.hidden = !need.length;
-  if (need.length) bn.textContent = 'Microsoft sign-in needed for: ' + need.join(', ') + '. Click "Sign in with Microsoft" on each card below.';
 }
 
 async function refresh(force) {
