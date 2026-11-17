@@ -5,12 +5,13 @@
 const LiveTokenManager = require('prismarine-auth/src/TokenManagers/LiveTokenManager');
 const { Endpoints } = require('prismarine-auth/src/common/Constants');
 
-let inflight = null;
+// One sign-in per account (per LiveTokenManager). A single global one would make every account share the first one's login.
+const inflight = new WeakMap();
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function authDeviceCode(deviceCodeCallback) {
-  if (inflight) return inflight;
-  inflight = (async () => {
+  if (inflight.has(this)) return inflight.get(this);
+  const p = (async () => {
     const form = (o) => ({ method: 'post', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(o).toString() });
     const r = await fetch(Endpoints.live.deviceCodeRequest, form({ scope: this.scopes, client_id: this.clientId, response_type: 'device_code' }));
     if (r.status !== 200) throw new Error('Failed to request live.com device code: ' + r.status + ' ' + (await r.text()));
@@ -28,8 +29,9 @@ async function authDeviceCode(deviceCodeCallback) {
       if (['expired_token', 'access_denied', 'authorization_declined'].includes(j.error)) throw new Error('Sign-in failed: ' + j.error);
     }
     throw new Error('Sign-in code expired; run again');
-  })().finally(() => { inflight = null; });
-  return inflight;
+  })().finally(() => { inflight.delete(this); });
+  inflight.set(this, p);
+  return p;
 }
 
 LiveTokenManager.prototype.authDeviceCode = authDeviceCode;
