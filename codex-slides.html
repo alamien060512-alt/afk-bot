@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Codex by OpenAI</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400..700&family=Space+Grotesk:wght@400..700&display=swap">
+<style>
+:root{--bg:#0B0F14;--card:#141E2A;--line:#25384A;--text:#E6EDF3;--mut:#8FA3B5;--mint:#5CF2B0;--vio:#9D8CFF}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:var(--bg);color:var(--text);font-family:'Space Grotesk',Arial,sans-serif;overflow:hidden}
+canvas#bg{position:fixed;inset:0;width:100%;height:100%;z-index:0}
+.glow{position:fixed;width:60vmax;height:60vmax;border-radius:50%;filter:blur(120px);opacity:.18;z-index:0;animation:drift 18s ease-in-out infinite alternate}
+.g1{background:var(--mint);left:-20vmax;top:-20vmax}
+.g2{background:var(--vio);right:-25vmax;bottom:-25vmax;animation-delay:-9s}
+@keyframes drift{to{transform:translate(8vmax,6vmax) scale(1.15)}}
+.deck{position:fixed;inset:0;z-index:1}
+.slide{position:absolute;inset:0;padding:8vh 8vw 12vh;display:flex;flex-direction:column;justify-content:center;opacity:0;visibility:hidden;transform:scale(.97);transition:opacity .6s,transform .6s,visibility 0s .6s}
+.slide.on{opacity:1;visibility:visible;transform:none;transition:opacity .6s,transform .6s}
+.slide.light{background:var(--mint);color:#0B0F14}
+.eyebrow{font-family:'JetBrains Mono',monospace;font-weight:500;font-size:clamp(14px,1.5vw,26px);color:var(--mint);letter-spacing:.2em;margin-bottom:2vh}
+.light .eyebrow{color:#0B0F14}
+h1,h2{font-weight:700;letter-spacing:-.03em;line-height:1.02}
+h1.hero{font-size:clamp(80px,17vw,300px);background:linear-gradient(90deg,var(--text),var(--mint),var(--vio),var(--text));background-size:300% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:shine 6s linear infinite}
+@keyframes shine{to{background-position:-300% 0}}
+h2{font-size:clamp(36px,5vw,92px)}
+h1.big{font-size:clamp(48px,8vw,150px)}
+.lead{font-size:clamp(18px,2.2vw,40px);color:#B9C7D4;margin-top:3vh;max-width:30ch}
+.light .lead{color:#0B0F14;max-width:40ch}
+.row{display:flex;gap:2vw;margin-top:6vh}
+.card{flex:1;background:var(--card);border:2px solid var(--line);border-radius:24px;padding:2.2vw;display:flex;flex-direction:column;gap:1.4vh;transition:transform .3s,border-color .3s,box-shadow .3s}
+.card:hover{transform:translateY(-8px);border-color:var(--mint);box-shadow:0 0 40px rgba(92,242,176,.25)}
+.card h3{font-size:clamp(20px,2.4vw,44px)}
+.k,.num{font:600 clamp(13px,1.4vw,26px) 'JetBrains Mono',monospace;color:var(--mint);letter-spacing:.1em}
+.num{color:var(--vio);font-size:clamp(24px,3vw,56px)}
+.card p.ct{font-size:clamp(14px,1.7vw,30px);line-height:1.35;color:#B9C7D4}
+.ico{font-size:clamp(32px,4vw,70px)}
+.line{display:flex;gap:3vw;border-top:2px solid var(--line);padding:3vh 0;align-items:baseline}
+.line b{width:22vw;font:700 clamp(18px,2.4vw,40px) 'JetBrains Mono',monospace;color:var(--mint)}
+.line span{font-size:clamp(16px,2.1vw,36px);color:#D5E0EA;max-width:34ch}
+.term{background:#0A121B;border:2px solid var(--line);border-radius:20px;padding:2vw;font:clamp(13px,1.7vw,30px)/1.6 'JetBrains Mono',monospace;color:#B9C7D4;min-width:0}
+.term .d{display:inline-block;width:14px;height:14px;border-radius:50%;margin-right:8px}
+.m{color:var(--mint)}.v{color:var(--vio)}
+.cursor{display:inline-block;width:.6em;height:1.1em;background:var(--mint);vertical-align:-.2em;animation:blink 1s steps(2) infinite}
+@keyframes blink{50%{opacity:0}}
+.cover{flex-direction:row;align-items:center;justify-content:space-between;gap:4vw}
+.cover .term{width:36vw;flex:none}
+/* staggered entrance */
+.slide [data-a]{opacity:0;transform:translateY(30px)}
+.slide.on [data-a]{animation:rise .7s cubic-bezier(.2,.8,.2,1) forwards;animation-delay:calc(var(--i,0)*.12s + .25s)}
+@keyframes rise{to{opacity:1;transform:none}}
+/* loop pulse */
+.step.act{border-color:var(--vio);box-shadow:0 0 40px rgba(157,140,255,.35)}
+.foot{position:fixed;left:8vw;bottom:4vh;z-index:2;font:clamp(11px,1.1vw,20px) 'JetBrains Mono',monospace;color:var(--mut);letter-spacing:.15em}
+.foot.dark{color:#0B0F14}
+#pg{position:fixed;right:8vw;bottom:4vh;z-index:2;font:clamp(11px,1.1vw,20px) 'JetBrains Mono',monospace;color:var(--mut)}
+#bar{position:fixed;left:0;top:0;height:4px;background:linear-gradient(90deg,var(--mint),var(--vio));z-index:3;transition:width .5s}
+.hint{position:fixed;left:50%;bottom:4vh;transform:translateX(-50%);z-index:2;font:clamp(11px,1.1vw,20px) 'JetBrains Mono',monospace;color:var(--mut);animation:hint 4s 2s both}
+@keyframes hint{0%{opacity:0}15%,80%{opacity:1}100%{opacity:0}}
+@media(max-width:800px){.row,.cover{flex-direction:column}.cover .term{width:100%}.line{flex-direction:column;gap:1vh}.line b{width:auto}}
+</style>
+</head>
+<body>
+<canvas id="bg"></canvas><div class="glow g1"></div><div class="glow g2"></div>
+<div id="bar"></div>
+
+<main class="deck">
+
+<section class="slide cover on">
+  <div>
+    <p class="eyebrow" data-a style="--i:0">OPENAI · AI CODING AGENT</p>
+    <h1 class="hero" data-a style="--i:1">Codex</h1>
+    <p class="lead" data-a style="--i:2">An AI teammate that reads, writes, runs and ships your code.</p>
+  </div>
+  <div class="term" data-a style="--i:3">
+    <div style="margin-bottom:1.2vh"><i class="d" style="background:#FF6B6B"></i><i class="d" style="background:#FFD166"></i><i class="d" style="background:var(--mint)"></i></div>
+    <div id="typed"></div><span class="cursor"></span>
+  </div>
+</section>
+
+<section class="slide">
+  <p class="eyebrow" data-a style="--i:0">ORIGIN STORY</p>
+  <h2 data-a style="--i:1">From autocomplete to agent</h2>
+  <div class="row">
+    <div class="card" data-a style="--i:2"><p class="k">2021</p><h3>The Codex model</h3><p class="ct">A GPT-3 descendant trained on code. It powered the first GitHub Copilot.</p></div>
+    <div class="card" data-a style="--i:3"><p class="k">SPRING 2025</p><h3>CLI and cloud agent</h3><p class="ct">An open-source terminal agent, plus a cloud agent that works on tasks in sandboxes.</p></div>
+    <div class="card" data-a style="--i:4"><p class="k">SEPTEMBER 2025</p><h3>GPT-5-Codex</h3><p class="ct">A GPT-5 variant tuned for agentic coding, built for longer, harder tasks.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <p class="eyebrow" data-a style="--i:0">WHERE IT RUNS</p>
+  <h2 data-a style="--i:1">Three ways to work with Codex</h2>
+  <div class="row">
+    <div class="card" data-a style="--i:2"><div class="ico m">&gt;_</div><h3>Terminal</h3><p class="ct">Codex CLI: an open-source agent that lives in your shell and your repo.</p></div>
+    <div class="card" data-a style="--i:3"><div class="ico v">&lt;/&gt;</div><h3>Editor</h3><p class="ct">An IDE extension to pair on the files you already have open.</p></div>
+    <div class="card" data-a style="--i:4"><div class="ico m">☁</div><h3>Cloud</h3><p class="ct">Delegate tasks to run in parallel, then review the results and open a PR.</p></div>
+  </div>
+</section>
+
+<section class="slide" id="loop">
+  <p class="eyebrow" data-a style="--i:0">HOW IT WORKS</p>
+  <h2 data-a style="--i:1">The agent loop</h2>
+  <div class="row">
+    <div class="card step" data-a style="--i:2"><p class="num">01</p><h3>Understand</h3><p class="ct">Reads your repo and instructions.</p></div>
+    <div class="card step" data-a style="--i:3"><p class="num">02</p><h3>Plan</h3><p class="ct">Breaks the task into steps.</p></div>
+    <div class="card step" data-a style="--i:4"><p class="num">03</p><h3>Edit</h3><p class="ct">Changes files across the codebase.</p></div>
+    <div class="card step" data-a style="--i:5"><p class="num">04</p><h3>Test</h3><p class="ct">Runs commands and checks results.</p></div>
+    <div class="card step" data-a style="--i:6"><p class="num">05</p><h3>Review</h3><p class="ct">Hands you a diff to approve.</p></div>
+  </div>
+</section>
+
+<section class="slide">
+  <p class="eyebrow" data-a style="--i:0">GUARDRAILS</p>
+  <h2 data-a style="--i:1">You stay in control</h2>
+  <div style="margin-top:5vh">
+    <div class="line" data-a style="--i:2"><b>Sandbox</b><span>Work runs in an isolated environment, with limits on what it can touch.</span></div>
+    <div class="line" data-a style="--i:3"><b>AGENTS.md</b><span>A plain file in your repo tells Codex how to build, test and follow your conventions.</span></div>
+    <div class="line" data-a style="--i:4"><b>Approvals</b><span>In the CLI, choose how much it does alone: suggest, auto-edit or full auto.</span></div>
+  </div>
+</section>
+
+<section class="slide light">
+  <p class="eyebrow" data-a style="--i:0">THE PITCH</p>
+  <h1 class="big" data-a style="--i:1">Delegate the backlog.<br>Review the diff.</h1>
+  <p class="lead" data-a style="--i:2">Less typing, more deciding. You set the goal; Codex does the legwork.</p>
+</section>
+
+<section class="slide">
+  <p class="eyebrow" data-a style="--i:0">GET STARTED</p>
+  <h2 data-a style="--i:1">Ship something in a minute</h2>
+  <div class="term" data-a style="--i:2;margin-top:5vh;max-width:min(900px,100%)">
+    <div><span class="m">$</span> npm i -g @openai/codex</div>
+    <div><span class="m">$</span> cd my-project &amp;&amp; codex</div>
+    <div><span class="v">&gt;</span> describe a task, review the diff<span class="cursor"></span></div>
+  </div>
+  <p class="lead" data-a style="--i:3;max-width:50ch">Sign in with ChatGPT or an API key, then give it a real task.</p>
+</section>
+
+</main>
+
+<p class="foot" id="foot">CODEX · OPENAI</p><p id="pg"></p>
+<p class="hint">← → / click / swipe to navigate · F for fullscreen</p>
+
+<script>
+// ---------- slide navigation ----------
+const slides=[...document.querySelectorAll('.slide')];
+let cur=0;
+const pg=document.getElementById('pg'),bar=document.getElementById('bar'),foot=document.getElementById('foot');
+function go(n){
+  n=Math.max(0,Math.min(slides.length-1,n));
+  slides[cur].classList.remove('on');
+  cur=n;
+  slides[cur].classList.add('on');
+  pg.textContent=String(cur+1).padStart(2,'0')+' / '+String(slides.length).padStart(2,'0');
+  bar.style.width=((cur+1)/slides.length*100)+'%';
+  const light=slides[cur].classList.contains('light');
+  foot.classList.toggle('dark',light);pg.style.color=light?'#0B0F14':'';
+  history.replaceState(null,'','#'+(cur+1));
+  if(cur===0)typeIt();
+  if(slides[cur].id==='loop')pulse();else clearInterval(pt);
+}
+addEventListener('keydown',e=>{
+  if(['ArrowRight','PageDown',' ','Enter'].includes(e.key)){e.preventDefault();go(cur+1)}
+  else if(['ArrowLeft','PageUp','Backspace'].includes(e.key))go(cur-1);
+  else if(e.key==='Home')go(0);else if(e.key==='End')go(slides.length-1);
+  else if(e.key==='f'||e.key==='F')document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen();
+});
+addEventListener('click',e=>{if(e.target.closest('.card,.term'))return;go(e.clientX<innerWidth*.3?cur-1:cur+1)});
+let sx=null;addEventListener('touchstart',e=>sx=e.touches[0].clientX);
+addEventListener('touchend',e=>{if(sx===null)return;const d=e.changedTouches[0].clientX-sx;if(Math.abs(d)>50)go(cur+(d<0?1:-1));sx=null});
+
+// ---------- typing terminal ----------
+const lines=[
+ '<span class="m">$</span> codex “fix the flaky auth test”',
+ '<span class="v">&gt;</span> reading repo',
+ '<span class="v">&gt;</span> patching session.ts',
+ '<span class="v">&gt;</span> running tests… 42 passed',
+ '<span class="m">&gt;</span> diff ready for review'];
+const typed=document.getElementById('typed');let tt;
+function typeIt(){
+  clearTimeout(tt);typed.innerHTML='';let i=0;
+  (function next(){
+    if(i>=lines.length){tt=setTimeout(typeIt,4000);return}
+    const d=document.createElement('div');typed.appendChild(d);
+    const tmp=document.createElement('div');tmp.innerHTML=lines[i++];
+    const txt=tmp.textContent;let c=0;
+    (function ch(){
+      c++;
+      // render partial: re-colour first char only
+      const first=tmp.firstChild.cloneNode(true);
+      d.innerHTML='';d.appendChild(first);d.append(txt.slice(1,c));
+      if(c<txt.length)tt=setTimeout(ch,28);else tt=setTimeout(next,420);
+    })();
+  })();
+}
+
+// ---------- loop highlight ----------
+let pt;function pulse(){
+  const s=[...document.querySelectorAll('#loop .step')];let k=0;clearInterval(pt);
+  const t=()=>{s.forEach((x,j)=>x.classList.toggle('act',j===k));k=(k+1)%s.length};
+  setTimeout(t,1200);pt=setInterval(t,1100);
+}
+
+// ---------- animated particle background ----------
+const cv=document.getElementById('bg'),cx=cv.getContext('2d');let W,H,P=[];
+function rs(){W=cv.width=innerWidth;H=cv.height=innerHeight;P=Array.from({length:Math.min(90,W*H/22000|0)},()=>({x:Math.random()*W,y:Math.random()*H,vx:(Math.random()-.5)*.35,vy:(Math.random()-.5)*.35}))}
+addEventListener('resize',rs);rs();
+(function draw(){
+  cx.clearRect(0,0,W,H);
+  for(const p of P){p.x+=p.vx;p.y+=p.vy;if(p.x<0||p.x>W)p.vx*=-1;if(p.y<0||p.y>H)p.vy*=-1;
+    cx.fillStyle='rgba(92,242,176,.6)';cx.beginPath();cx.arc(p.x,p.y,1.6,0,6.3);cx.fill()}
+  for(let i=0;i<P.length;i++)for(let j=i+1;j<P.length;j++){
+    const dx=P[i].x-P[j].x,dy=P[i].y-P[j].y,d=dx*dx+dy*dy;
+    if(d<14000){cx.strokeStyle='rgba(157,140,255,'+(.25*(1-d/14000))+')';cx.beginPath();cx.moveTo(P[i].x,P[i].y);cx.lineTo(P[j].x,P[j].y);cx.stroke()}}
+  requestAnimationFrame(draw);
+})();
+
+go((parseInt(location.hash.slice(1))||1)-1);
+</script>
+</body>
+</html>
