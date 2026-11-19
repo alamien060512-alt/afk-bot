@@ -1,6 +1,6 @@
 # Window Auto Clicker (Windows)
 
-Clicks inside a **chosen window** in the background, so you can keep using other apps.
+Plays a configurable sequence of mouse clicks, key presses and waits inside a **chosen window** in the background, so you can keep using other apps.
 
 ## Run
 Install Python 3.8+ (python.org, tick "Add to PATH"), then:
@@ -14,14 +14,18 @@ No extra packages needed.
     pyinstaller --onefile --noconsole autoclicker.py
     (result: dist\autoclicker.exe)
 
+## Get the .exe
+GitHub > Actions > "Build autoclicker.exe" > latest run > download the **AutoClicker-exe** artifact.
+
 ## Use
-1. Open the app you want clicked, click **Refresh**, choose it in *Target window*.
-2. Click **Pick with mouse (3s)**, then hover over the spot in that window. (Or type x, y manually - they are relative to the window's content area.)
-3. Set interval, button, optional click limit.
-4. **Start** or press the hotkey (default **F6**) from anywhere to toggle.
+1. Pick the target window (Refresh if it's not listed).
+2. Build a sequence: choose Click / Key / Wait, fill the editor, **Add step**. Reorder with Move up/down. Each step has *Hold* (how long the key/button stays down) and *Wait after* (the rhythm).
+3. Set repeat count and optional timing jitter. Start with the button or the hotkey (default F6).
+4. Save/Load profiles as JSON.
+
+Keys: letters, digits, space, enter, tab, esc, arrows, f1-f12, shift, ctrl, alt...
 
 ## Notes
-- Clicks are sent as window messages (`PostMessage`), not by moving your real mouse, so your cursor stays free.
-- Most normal apps/browsers work. Some games/apps read raw/DirectInput or ignore background input; those can't be clicked in the background by any simple tool.
-- If the target runs as Administrator, run this app as Administrator too.
-- The target window can be covered by other windows, but don't minimise it (some apps stop rendering).
+- Input is posted to the window, so your real mouse/keyboard stay free. Some games ignore background input; keys go to the window as a whole.
+- If the target runs as Administrator, run this as Administrator too.
+- Don't minimise the target window.

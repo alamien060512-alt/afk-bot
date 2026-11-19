@@ -1,19 +1,19 @@
 """
-Window Auto Clicker for Windows
---------------------------------
-Pick a target window, pick where inside it to click, press Start (or F6).
-Clicks are posted straight to that window's message queue, so the window can
-be behind other apps or minimised-to-background and you can keep using your
-computer. No third-party packages needed - just Python 3.8+ on Windows.
+Window Auto Clicker / Macro Player for Windows
+-----------------------------------------------
+Build a rhythm of steps (mouse clicks, key presses, waits), pick the target
+window, press Start. Input is posted to that window only, so it can sit behind
+other apps while you work. Needs only Python 3.8+ (or the built .exe).
 """
 import ctypes
+import json
 import random
 import sys
 import threading
 import time
 import tkinter as tk
 from ctypes import wintypes
-from tkinter import messagebox, ttk
+from tkinter import filedialog, messagebox, ttk
 
 if sys.platform != "win32":
     sys.exit("This app only runs on Windows.")
@@ -28,20 +28,25 @@ except Exception:
 
 user32 = ctypes.windll.user32
 user32.GetAsyncKeyState.restype = ctypes.c_short
+user32.VkKeyScanW.restype = ctypes.c_short
 
 WM_MOUSEMOVE = 0x0200
-WM_LBUTTONDOWN, WM_LBUTTONUP = 0x0201, 0x0202
-WM_RBUTTONDOWN, WM_RBUTTONUP = 0x0204, 0x0205
-WM_MBUTTONDOWN, WM_MBUTTONUP = 0x0207, 0x0208
-MK_LBUTTON, MK_RBUTTON, MK_MBUTTON = 0x1, 0x2, 0x10
-
+WM_KEYDOWN, WM_KEYUP, WM_CHAR = 0x0100, 0x0101, 0x0102
 BUTTONS = {
-    "Left": (WM_LBUTTONDOWN, WM_LBUTTONUP, MK_LBUTTON),
-    "Right": (WM_RBUTTONDOWN, WM_RBUTTONUP, MK_RBUTTON),
-    "Middle": (WM_MBUTTONDOWN, WM_MBUTTONUP, MK_MBUTTON),
+    "Left": (0x0201, 0x0202, 0x1),
+    "Right": (0x0204, 0x0205, 0x2),
+    "Middle": (0x0207, 0x0208, 0x10),
 }
-HOTKEYS = {"F6": 0x75, "F7": 0x76, "F8": 0x77, "F9": 0x78, "F10": 0x79}
-
+NAMED_KEYS = {
+    "enter": 0x0D, "space": 0x20, "tab": 0x09, "esc": 0x1B, "backspace": 0x08,
+    "shift": 0x10, "ctrl": 0x11, "alt": 0x12, "delete": 0x2E, "insert": 0x2D,
+    "home": 0x24, "end": 0x23, "pageup": 0x21, "pagedown": 0x22,
+    "left": 0x25, "up": 0x26, "right": 0x27, "down": 0x28,
+}
+for i in range(1, 13):
+    NAMED_KEYS[f"f{i}"] = 0x6F + i
+HOTKEYS = {f"F{i}": 0x6F + i for i in range(6, 11)}
+ACTIONS = ["Click", "Key", "Wait"]
 EnumProc = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
 
 
@@ -64,30 +69,56 @@ def list_windows():
     return found
 
 
-def make_lparam(x, y):
+def lp_mouse(x, y):
     return ((y & 0xFFFF) << 16) | (x & 0xFFFF)
 
 
-def post_click(hwnd, x, y, button):
-    """Post a click at client coords (x, y) of top-level window hwnd."""
-    # Find the deepest child control under the point so apps with child
-    # windows (browsers, editors, games with render panes) receive it.
-    target = hwnd
-    cx, cy = x, y
+def deepest_child(hwnd, x, y):
     pt = wintypes.POINT(x, y)
+    target = hwnd
     for _ in range(8):
-        child = user32.ChildWindowFromPointEx(target, pt, 0x0001 | 0x0004)  # skip invisible/transparent
+        child = user32.ChildWindowFromPointEx(target, pt, 0x0001 | 0x0004)
         if not child or child == target:
             break
         user32.MapWindowPoints(target, child, ctypes.byref(pt), 1)
         target = child
-    cx, cy = pt.x, pt.y
+    return target, pt.x, pt.y
 
+
+def do_click(hwnd, x, y, button, hold):
+    target, cx, cy = deepest_child(hwnd, x, y)
     down, up, mk = BUTTONS[button]
-    lp = make_lparam(cx, cy)
+    lp = lp_mouse(cx, cy)
     user32.PostMessageW(target, WM_MOUSEMOVE, 0, lp)
     user32.PostMessageW(target, down, mk, lp)
+    if hold > 0:
+        time.sleep(hold)
     user32.PostMessageW(target, up, 0, lp)
+
+
+def resolve_key(name):
+    """Return (vk, char_or_None) for a key name or single character."""
+    n = name.strip()
+    if n.lower() in NAMED_KEYS:
+        return NAMED_KEYS[n.lower()], (" " if n.lower() == "space" else None)
+    if len(n) == 1:
+        vk = user32.VkKeyScanW(ord(n)) & 0xFF
+        return (vk if vk != 0xFF else ord(n.upper())), n
+    raise ValueError(f"Unknown key: {name!r}")
+
+
+def do_key(hwnd, name, hold):
+    vk, ch = resolve_key(name)
+    scan = user32.MapVirtualKeyW(vk, 0)
+    ext = 1 << 24 if vk in (0x25, 0x26, 0x27, 0x28, 0x2D, 0x2E, 0x21, 0x22, 0x23, 0x24) else 0
+    lp_down = 1 | (scan << 16) | ext
+    lp_up = lp_down | (1 << 30) | (1 << 31)
+    user32.PostMessageW(hwnd, WM_KEYDOWN, vk, lp_down)
+    if ch:
+        user32.PostMessageW(hwnd, WM_CHAR, ord(ch), lp_down)
+    if hold > 0:
+        time.sleep(hold)
+    user32.PostMessageW(hwnd, WM_KEYUP, vk, lp_up)
 
 
 class App(tk.Tk):
@@ -95,89 +126,109 @@ class App(tk.Tk):
         super().__init__()
         self.title("Window Auto Clicker")
         self.resizable(False, False)
-        self.windows = []
-        self.running = False
-        self.thread = None
-        self.clicks = 0
-        self._hk_down = False
+        self.windows, self.steps = [], []
+        self.running, self.runs, self._hk_down = False, 0, False
+        pad = {"padx": 6, "pady": 3}
+        root = ttk.Frame(self, padding=10)
+        root.grid()
 
-        pad = {"padx": 8, "pady": 4}
-        f = ttk.Frame(self, padding=10)
-        f.grid()
+        # target window
+        t = ttk.LabelFrame(root, text="1. Target window")
+        t.grid(row=0, column=0, sticky="we", **pad)
+        self.win_box = ttk.Combobox(t, width=60, state="readonly")
+        self.win_box.grid(row=0, column=0, **pad)
+        ttk.Button(t, text="Refresh", command=self.refresh).grid(row=0, column=1, **pad)
 
-        ttk.Label(f, text="Target window").grid(row=0, column=0, sticky="w", **pad)
-        self.win_var = tk.StringVar()
-        self.win_box = ttk.Combobox(f, textvariable=self.win_var, width=48, state="readonly")
-        self.win_box.grid(row=0, column=1, columnspan=2, **pad)
-        ttk.Button(f, text="Refresh", command=self.refresh).grid(row=0, column=3, **pad)
+        # sequence
+        s = ttk.LabelFrame(root, text="2. Sequence (runs top to bottom, then repeats)")
+        s.grid(row=1, column=0, sticky="we", **pad)
+        cols = ("action", "detail", "hold", "delay")
+        self.tree = ttk.Treeview(s, columns=cols, show="headings", height=8, selectmode="browse")
+        for c, w, txt in (("action", 70, "Action"), ("detail", 280, "What"),
+                          ("hold", 80, "Hold (s)"), ("delay", 100, "Wait after (s)")):
+            self.tree.heading(c, text=txt)
+            self.tree.column(c, width=w, anchor="w")
+        self.tree.grid(row=0, column=0, rowspan=5, **pad)
+        self.tree.bind("<<TreeviewSelect>>", self.load_selected)
+        for i, (txt, cmd) in enumerate((("Move up", lambda: self.move(-1)), ("Move down", lambda: self.move(1)),
+                                        ("Duplicate", self.duplicate), ("Delete", self.delete))):
+            ttk.Button(s, text=txt, command=cmd).grid(row=i, column=1, sticky="we", **pad)
 
-        ttk.Label(f, text="Click position (x, y in window)").grid(row=1, column=0, sticky="w", **pad)
+        # editor
+        e = ttk.LabelFrame(root, text="3. Step editor")
+        e.grid(row=2, column=0, sticky="we", **pad)
+        self.act_var = tk.StringVar(value="Click")
+        ttk.Label(e, text="Action").grid(row=0, column=0, **pad)
+        ttk.Combobox(e, textvariable=self.act_var, values=ACTIONS, width=7, state="readonly").grid(row=0, column=1, **pad)
+        ttk.Label(e, text="Key / Button").grid(row=0, column=2, **pad)
+        self.val_var = tk.StringVar(value="Left")
+        ttk.Entry(e, textvariable=self.val_var, width=12).grid(row=0, column=3, **pad)
+        ttk.Label(e, text="X").grid(row=0, column=4)
         self.x_var, self.y_var = tk.IntVar(value=100), tk.IntVar(value=100)
-        pos = ttk.Frame(f)
-        pos.grid(row=1, column=1, sticky="w", **pad)
-        ttk.Spinbox(pos, from_=0, to=10000, textvariable=self.x_var, width=6).pack(side="left")
-        ttk.Spinbox(pos, from_=0, to=10000, textvariable=self.y_var, width=6).pack(side="left", padx=4)
-        ttk.Button(f, text="Pick with mouse (3s)", command=self.pick).grid(row=1, column=2, columnspan=2, sticky="w", **pad)
+        ttk.Spinbox(e, from_=0, to=10000, textvariable=self.x_var, width=6).grid(row=0, column=5)
+        ttk.Label(e, text="Y").grid(row=0, column=6)
+        ttk.Spinbox(e, from_=0, to=10000, textvariable=self.y_var, width=6).grid(row=0, column=7)
+        ttk.Button(e, text="Pick position (3s)", command=self.pick).grid(row=0, column=8, **pad)
+        ttk.Label(e, text="Hold (s)").grid(row=1, column=0, **pad)
+        self.hold_var = tk.DoubleVar(value=0.0)
+        ttk.Spinbox(e, from_=0, to=60, increment=0.05, textvariable=self.hold_var, width=7).grid(row=1, column=1, **pad)
+        ttk.Label(e, text="Wait after (s)").grid(row=1, column=2, **pad)
+        self.delay_var = tk.DoubleVar(value=1.0)
+        ttk.Spinbox(e, from_=0, to=3600, increment=0.1, textvariable=self.delay_var, width=7).grid(row=1, column=3, **pad)
+        ttk.Button(e, text="Add step", command=self.add).grid(row=1, column=4, columnspan=2, sticky="we", **pad)
+        ttk.Button(e, text="Update selected", command=self.update_sel).grid(row=1, column=6, columnspan=3, sticky="we", **pad)
+        ttk.Label(e, foreground="gray", text=(
+            "Click: Key/Button = Left, Right or Middle, X/Y = spot in window.  "
+            "Key: a, 1, space, enter, f5, left, shift...  Wait: only 'Wait after' is used."
+        )).grid(row=2, column=0, columnspan=9, sticky="w", **pad)
 
-        ttk.Label(f, text="Interval (seconds)").grid(row=2, column=0, sticky="w", **pad)
-        self.int_var = tk.DoubleVar(value=1.0)
-        ttk.Spinbox(f, from_=0.01, to=3600, increment=0.1, textvariable=self.int_var, width=8).grid(row=2, column=1, sticky="w", **pad)
-
-        ttk.Label(f, text="Random +/- (seconds)").grid(row=3, column=0, sticky="w", **pad)
+        # run
+        r = ttk.LabelFrame(root, text="4. Run")
+        r.grid(row=3, column=0, sticky="we", **pad)
+        ttk.Label(r, text="Repeat (0 = forever)").grid(row=0, column=0, **pad)
+        self.rep_var = tk.IntVar(value=0)
+        ttk.Spinbox(r, from_=0, to=10_000_000, textvariable=self.rep_var, width=8).grid(row=0, column=1, **pad)
+        ttk.Label(r, text="Timing jitter +/- (s)").grid(row=0, column=2, **pad)
         self.jit_var = tk.DoubleVar(value=0.0)
-        ttk.Spinbox(f, from_=0, to=60, increment=0.1, textvariable=self.jit_var, width=8).grid(row=3, column=1, sticky="w", **pad)
-
-        ttk.Label(f, text="Mouse button").grid(row=4, column=0, sticky="w", **pad)
-        self.btn_var = tk.StringVar(value="Left")
-        ttk.Combobox(f, textvariable=self.btn_var, values=list(BUTTONS), width=8, state="readonly").grid(row=4, column=1, sticky="w", **pad)
-
-        ttk.Label(f, text="Stop after N clicks (0 = never)").grid(row=5, column=0, sticky="w", **pad)
-        self.max_var = tk.IntVar(value=0)
-        ttk.Spinbox(f, from_=0, to=10_000_000, textvariable=self.max_var, width=8).grid(row=5, column=1, sticky="w", **pad)
-
-        ttk.Label(f, text="Start/Stop hotkey").grid(row=6, column=0, sticky="w", **pad)
+        ttk.Spinbox(r, from_=0, to=60, increment=0.05, textvariable=self.jit_var, width=6).grid(row=0, column=3, **pad)
+        ttk.Label(r, text="Hotkey").grid(row=0, column=4, **pad)
         self.hk_var = tk.StringVar(value="F6")
-        ttk.Combobox(f, textvariable=self.hk_var, values=list(HOTKEYS), width=8, state="readonly").grid(row=6, column=1, sticky="w", **pad)
+        ttk.Combobox(r, textvariable=self.hk_var, values=list(HOTKEYS), width=5, state="readonly").grid(row=0, column=5, **pad)
+        self.toggle_btn = ttk.Button(r, text="Start", command=self.toggle)
+        self.toggle_btn.grid(row=0, column=6, **pad)
+        ttk.Button(r, text="Save profile", command=self.save).grid(row=0, column=7, **pad)
+        ttk.Button(r, text="Load profile", command=self.load).grid(row=0, column=8, **pad)
+        self.status = ttk.Label(root, text="Idle")
+        self.status.grid(row=4, column=0, sticky="w", **pad)
 
-        self.toggle_btn = ttk.Button(f, text="Start", command=self.toggle)
-        self.toggle_btn.grid(row=7, column=0, columnspan=2, sticky="we", **pad)
-        self.status = ttk.Label(f, text="Idle")
-        self.status.grid(row=7, column=2, columnspan=2, sticky="w", **pad)
-
+        self.steps = [{"action": "Click", "value": "Left", "x": 100, "y": 100, "hold": 0.0, "delay": 1.0}]
+        self.redraw()
         self.refresh()
         self.after(50, self.poll_hotkey)
         self.protocol("WM_DELETE_WINDOW", self.on_close)
 
-    # ---- helpers
+    # ---- window list / picking
     def refresh(self):
-        me = self.winfo_id()
-        self.windows = [(h, t) for h, t in list_windows() if h != user32.GetParent(me) and t != self.title()]
+        self.windows = [(h, t) for h, t in list_windows() if t != self.title()]
         self.win_box["values"] = [t for _, t in self.windows]
-        if self.windows and not self.win_var.get():
+        if self.windows and self.win_box.current() < 0:
             self.win_box.current(0)
 
-    def selected_hwnd(self):
-        idx = self.win_box.current()
-        if idx < 0 or idx >= len(self.windows):
-            return None
-        return self.windows[idx][0]
+    def hwnd(self):
+        i = self.win_box.current()
+        return self.windows[i][0] if 0 <= i < len(self.windows) else None
 
-    def pick(self):
-        hwnd = self.selected_hwnd()
-        if not hwnd:
+    def pick(self, n=3):
+        h = self.hwnd()
+        if not h:
             return messagebox.showwarning("Pick", "Select a target window first.")
-        self.status.config(text="Move mouse over the spot in target window...")
-        self._countdown(hwnd, 3)
-
-    def _countdown(self, hwnd, n):
         if n:
-            self.status.config(text=f"Hover over target spot... {n}")
-            return self.after(1000, self._countdown, hwnd, n - 1)
-        pt = wintypes.POINT()
+            self.status.config(text=f"Hover over the spot in the target window... {n}")
+            return self.after(1000, self.pick, n - 1)
+        pt, rect = wintypes.POINT(), wintypes.RECT()
         user32.GetCursorPos(ctypes.byref(pt))
-        rect = wintypes.RECT()
-        user32.GetClientRect(hwnd, ctypes.byref(rect))
-        user32.ScreenToClient(hwnd, ctypes.byref(pt))
+        user32.GetClientRect(h, ctypes.byref(rect))
+        user32.ScreenToClient(h, ctypes.byref(pt))
         if 0 <= pt.x <= rect.right and 0 <= pt.y <= rect.bottom:
             self.x_var.set(pt.x)
             self.y_var.set(pt.y)
@@ -185,53 +236,153 @@ class App(tk.Tk):
         else:
             self.status.config(text="Mouse wasn't over the target window")
 
-    # ---- run control
+    # ---- step editing
+    def read_editor(self):
+        a, v = self.act_var.get(), self.val_var.get().strip()
+        try:
+            step = {"action": a, "value": v, "x": self.x_var.get(), "y": self.y_var.get(),
+                    "hold": float(self.hold_var.get()), "delay": float(self.delay_var.get())}
+        except tk.TclError:
+            messagebox.showwarning("Step", "Check the numeric fields.")
+            return None
+        if a == "Click" and v.capitalize() not in BUTTONS:
+            messagebox.showwarning("Step", "Click button must be Left, Right or Middle.")
+            return None
+        if a == "Click":
+            step["value"] = v.capitalize()
+        if a == "Key":
+            try:
+                resolve_key(v)
+            except ValueError as ex:
+                messagebox.showwarning("Step", str(ex))
+                return None
+        return step
+
+    def sel(self):
+        s = self.tree.selection()
+        return int(s[0]) if s else None
+
+    def redraw(self, select=None):
+        self.tree.delete(*self.tree.get_children())
+        for i, s in enumerate(self.steps):
+            if s["action"] == "Click":
+                what = f'{s["value"]} click at ({s["x"]}, {s["y"]})'
+            elif s["action"] == "Key":
+                what = f'Press "{s["value"]}"'
+            else:
+                what = "Wait"
+            self.tree.insert("", "end", iid=str(i), values=(s["action"], what, s["hold"], s["delay"]))
+        if select is not None and 0 <= select < len(self.steps):
+            self.tree.selection_set(str(select))
+
+    def load_selected(self, _=None):
+        i = self.sel()
+        if i is None:
+            return
+        s = self.steps[i]
+        self.act_var.set(s["action"]); self.val_var.set(s["value"])
+        self.x_var.set(s["x"]); self.y_var.set(s["y"])
+        self.hold_var.set(s["hold"]); self.delay_var.set(s["delay"])
+
+    def add(self):
+        s = self.read_editor()
+        if s:
+            self.steps.append(s)
+            self.redraw(len(self.steps) - 1)
+
+    def update_sel(self):
+        i, s = self.sel(), self.read_editor()
+        if i is not None and s:
+            self.steps[i] = s
+            self.redraw(i)
+
+    def delete(self):
+        i = self.sel()
+        if i is not None:
+            del self.steps[i]
+            self.redraw(min(i, len(self.steps) - 1))
+
+    def duplicate(self):
+        i = self.sel()
+        if i is not None:
+            self.steps.insert(i + 1, dict(self.steps[i]))
+            self.redraw(i + 1)
+
+    def move(self, d):
+        i = self.sel()
+        if i is not None and 0 <= i + d < len(self.steps):
+            self.steps[i], self.steps[i + d] = self.steps[i + d], self.steps[i]
+            self.redraw(i + d)
+
+    def save(self):
+        p = filedialog.asksaveasfilename(defaultextension=".json", filetypes=[("Profile", "*.json")])
+        if p:
+            with open(p, "w") as f:
+                json.dump({"steps": self.steps, "repeat": self.rep_var.get(), "jitter": self.jit_var.get()}, f, indent=2)
+
+    def load(self):
+        p = filedialog.askopenfilename(filetypes=[("Profile", "*.json")])
+        if not p:
+            return
+        try:
+            with open(p) as f:
+                d = json.load(f)
+            self.steps = d["steps"]
+            self.rep_var.set(d.get("repeat", 0))
+            self.jit_var.set(d.get("jitter", 0.0))
+        except Exception as ex:
+            return messagebox.showerror("Load", f"Couldn't read profile: {ex}")
+        self.redraw(0)
+
+    # ---- running
     def toggle(self):
-        if self.running:
-            self.stop()
-        else:
-            self.start()
+        self.stop() if self.running else self.start()
 
     def start(self):
-        hwnd = self.selected_hwnd()
-        if not hwnd or not user32.IsWindow(hwnd):
+        h = self.hwnd()
+        if not h or not user32.IsWindow(h):
             return messagebox.showwarning("Start", "Select a valid target window first.")
-        try:
-            x, y = self.x_var.get(), self.y_var.get()
-            interval, jitter = float(self.int_var.get()), float(self.jit_var.get())
-            limit = self.max_var.get()
-        except tk.TclError:
-            return messagebox.showwarning("Start", "Check your numeric settings.")
-        self.running = True
-        self.clicks = 0
+        if not self.steps:
+            return messagebox.showwarning("Start", "Add at least one step.")
+        self.running, self.runs = True, 0
         self.toggle_btn.config(text="Stop")
-        self.thread = threading.Thread(
-            target=self.loop, args=(hwnd, x, y, interval, jitter, self.btn_var.get(), limit), daemon=True)
-        self.thread.start()
+        threading.Thread(target=self.loop, daemon=True, args=(
+            h, [dict(s) for s in self.steps], self.rep_var.get(), float(self.jit_var.get()))).start()
 
     def stop(self, msg="Stopped"):
         self.running = False
         self.toggle_btn.config(text="Start")
-        self.status.config(text=f"{msg} ({self.clicks} clicks)")
+        self.status.config(text=f"{msg} ({self.runs} rounds)")
 
-    def loop(self, hwnd, x, y, interval, jitter, button, limit):
+    def sleep(self, secs):
+        end = time.time() + secs
+        while self.running and time.time() < end:
+            time.sleep(min(0.02, max(0, end - time.time())))
+
+    def loop(self, h, steps, repeat, jitter):
         reason = "Stopped"
         while self.running:
-            if not user32.IsWindow(hwnd):
-                reason = "Target window closed"
-                break
-            post_click(hwnd, x, y, button)
-            self.clicks += 1
-            self.after(0, lambda c=self.clicks: self.status.config(text=f"Running - {c} clicks"))
-            if limit and self.clicks >= limit:
-                reason = "Done"
-                break
-            wait = max(0.005, interval + random.uniform(-jitter, jitter))
-            end = time.time() + wait
-            while self.running and time.time() < end:
-                time.sleep(min(0.05, max(0, end - time.time())))
-        if self.running:
-            self.after(0, lambda: self.stop(reason))
+            for s in steps:
+                if not self.running:
+                    break
+                if not user32.IsWindow(h):
+                    reason = "Target window closed"
+                    self.running = False
+                    break
+                if s["action"] == "Click":
+                    do_click(h, s["x"], s["y"], s["value"], s["hold"])
+                elif s["action"] == "Key":
+                    do_key(h, s["value"], s["hold"])
+                self.sleep(max(0.0, s["delay"] + random.uniform(-jitter, jitter)))
+            else:
+                self.runs += 1
+                self.after(0, lambda r=self.runs: self.status.config(text=f"Running - round {r}"))
+                if repeat and self.runs >= repeat:
+                    reason = "Done"
+                    break
+                continue
+            break
+        self.after(0, lambda: self.stop(reason))
 
     def poll_hotkey(self):
         down = bool(user32.GetAsyncKeyState(HOTKEYS[self.hk_var.get()]) & 0x8000)
