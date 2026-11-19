@@ -29,3 +29,6 @@ Keys: letters, digits, space, enter, tab, esc, arrows, f1-f12, shift, ctrl, alt.
 - Input is posted to the window, so your real mouse/keyboard stay free. Some games ignore background input; keys go to the window as a whole.
 - If the target runs as Administrator, run this as Administrator too.
 - Don't minimise the target window.
+
+## Games (Minecraft etc.)
+Games ignore background input and pause when unfocused. Leave **Focus mode** ticked: for each action the app briefly brings the game to the front, sends real input, then switches back to your previous window. If the game locks the cursor (Minecraft in-game), also tick **Don't move my mouse**. Typing in another app during the split second of an action can leak into the game.

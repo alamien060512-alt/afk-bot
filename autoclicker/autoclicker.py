@@ -121,6 +121,56 @@ def do_key(hwnd, name, hold):
     user32.PostMessageW(hwnd, WM_KEYUP, vk, lp_up)
 
 
+def focus_window(hwnd):
+    """Bring hwnd to the front. Returns the previously active window."""
+    prev = user32.GetForegroundWindow()
+    if prev != hwnd:
+        if user32.IsIconic(hwnd):
+            user32.ShowWindow(hwnd, 9)  # SW_RESTORE
+        k32 = ctypes.windll.kernel32
+        me = k32.GetCurrentThreadId()
+        fg = user32.GetWindowThreadProcessId(prev, None)
+        user32.AttachThreadInput(me, fg, True)
+        user32.SetForegroundWindow(hwnd)
+        user32.AttachThreadInput(me, fg, False)
+        time.sleep(0.12)
+    return prev
+
+
+def restore_window(prev, hwnd):
+    if prev and prev != hwnd and user32.IsWindow(prev):
+        user32.SetForegroundWindow(prev)
+
+
+def focus_click(hwnd, x, y, button, hold, move):
+    prev = focus_window(hwnd)
+    old = wintypes.POINT()
+    user32.GetCursorPos(ctypes.byref(old))
+    if move:
+        pt = wintypes.POINT(x, y)
+        user32.ClientToScreen(hwnd, ctypes.byref(pt))
+        user32.SetCursorPos(pt.x, pt.y)
+        time.sleep(0.03)
+    down, up = {"Left": (0x2, 0x4), "Right": (0x8, 0x10), "Middle": (0x20, 0x40)}[button]
+    user32.mouse_event(down, 0, 0, 0, 0)
+    time.sleep(max(hold, 0.06))
+    user32.mouse_event(up, 0, 0, 0, 0)
+    if move:
+        user32.SetCursorPos(old.x, old.y)
+    restore_window(prev, hwnd)
+
+
+def focus_key(hwnd, name, hold):
+    prev = focus_window(hwnd)
+    vk, _ = resolve_key(name)
+    scan = user32.MapVirtualKeyW(vk, 0)
+    ext = 1 if vk in (0x25, 0x26, 0x27, 0x28, 0x2D, 0x2E, 0x21, 0x22, 0x23, 0x24) else 0
+    user32.keybd_event(vk, scan, ext, 0)
+    time.sleep(max(hold, 0.05))
+    user32.keybd_event(vk, scan, ext | 2, 0)
+    restore_window(prev, hwnd)
+
+
 class App(tk.Tk):
     def __init__(self):
         super().__init__()
@@ -198,6 +248,14 @@ class App(tk.Tk):
         self.toggle_btn.grid(row=0, column=6, **pad)
         ttk.Button(r, text="Save profile", command=self.save).grid(row=0, column=7, **pad)
         ttk.Button(r, text="Load profile", command=self.load).grid(row=0, column=8, **pad)
+        self.focus_var = tk.BooleanVar(value=True)
+        self.nomove_var = tk.BooleanVar(value=False)
+        ttk.Checkbutton(r, variable=self.focus_var, text=(
+            "Focus mode (needed for games like Minecraft): briefly brings the window to the front, "
+            "sends real input, then returns to your previous window")).grid(row=1, column=0, columnspan=9, sticky="w", **pad)
+        ttk.Checkbutton(r, variable=self.nomove_var, text=(
+            "Don't move my mouse (click where the cursor already is - use for games that lock the cursor)"
+        )).grid(row=2, column=0, columnspan=9, sticky="w", **pad)
         self.status = ttk.Label(root, text="Idle")
         self.status.grid(row=4, column=0, sticky="w", **pad)
 
@@ -347,7 +405,8 @@ class App(tk.Tk):
         self.running, self.runs = True, 0
         self.toggle_btn.config(text="Stop")
         threading.Thread(target=self.loop, daemon=True, args=(
-            h, [dict(s) for s in self.steps], self.rep_var.get(), float(self.jit_var.get()))).start()
+            h, [dict(s) for s in self.steps], self.rep_var.get(), float(self.jit_var.get()),
+            self.focus_var.get(), self.nomove_var.get())).start()
 
     def stop(self, msg="Stopped"):
         self.running = False
@@ -359,7 +418,7 @@ class App(tk.Tk):
         while self.running and time.time() < end:
             time.sleep(min(0.02, max(0, end - time.time())))
 
-    def loop(self, h, steps, repeat, jitter):
+    def loop(self, h, steps, repeat, jitter, focus=False, nomove=False):
         reason = "Stopped"
         while self.running:
             for s in steps:
@@ -370,9 +429,15 @@ class App(tk.Tk):
                     self.running = False
                     break
                 if s["action"] == "Click":
-                    do_click(h, s["x"], s["y"], s["value"], s["hold"])
+                    if focus:
+                        focus_click(h, s["x"], s["y"], s["value"], s["hold"], not nomove)
+                    else:
+                        do_click(h, s["x"], s["y"], s["value"], s["hold"])
                 elif s["action"] == "Key":
-                    do_key(h, s["value"], s["hold"])
+                    if focus:
+                        focus_key(h, s["value"], s["hold"])
+                    else:
+                        do_key(h, s["value"], s["hold"])
                 self.sleep(max(0.0, s["delay"] + random.uniform(-jitter, jitter)))
             else:
                 self.runs += 1
