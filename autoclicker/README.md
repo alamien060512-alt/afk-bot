@@ -32,3 +32,9 @@ Keys: letters, digits, space, enter, tab, esc, arrows, f1-f12, shift, ctrl, alt.
 
 ## Games (Minecraft etc.)
 Games ignore background input and pause when unfocused. Leave **Focus mode** ticked: for each action the app briefly brings the game to the front, sends real input, then switches back to your previous window. If the game locks the cursor (Minecraft in-game), also tick **Don't move my mouse**. Typing in another app during the split second of an action can leak into the game.
+
+## Minecraft Bedrock quick start
+1. Open Minecraft Bedrock and load your world.
+2. In the app press **Refresh**, pick a **Bedrock preset**, press **Apply preset** (selects the "Minecraft" window, turns on Focus mode + Don't move my mouse).
+3. Click into the game so the cursor is locked, aim at what you want, then press the hotkey (F6 by default; change it if the game uses it).
+4. Bedrock pauses when unfocused, and may show the pause menu after Focus mode switches away and back. If a click lands on the pause menu, close it with Esc in-game first, and avoid long idle gaps with other windows on top.

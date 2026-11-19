@@ -47,6 +47,19 @@ for i in range(1, 13):
     NAMED_KEYS[f"f{i}"] = 0x6F + i
 HOTKEYS = {f"F{i}": 0x6F + i for i in range(6, 11)}
 ACTIONS = ["Click", "Key", "Wait"]
+
+
+def _click(btn, hold, delay):
+    return {"action": "Click", "value": btn, "x": 100, "y": 100, "hold": hold, "delay": delay}
+
+
+# Minecraft Bedrock presets (Bedrock locks the cursor in-game, so clicks use the cursor as-is)
+PRESETS = {
+    "Right-click every 2 min": [_click("Right", 0.3, 120.0)],
+    "AFK fishing (recast every 20s)": [_click("Right", 0.2, 20.0)],
+    "Attack (left-click every 0.6s)": [_click("Left", 0.1, 0.6)],
+    "Hold left-click, re-press every 30s": [_click("Left", 25.0, 0.5)],
+}
 EnumProc = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
 
 
@@ -256,6 +269,11 @@ class App(tk.Tk):
         ttk.Checkbutton(r, variable=self.nomove_var, text=(
             "Don't move my mouse (click where the cursor already is - use for games that lock the cursor)"
         )).grid(row=2, column=0, columnspan=9, sticky="w", **pad)
+        ttk.Label(r, text="Bedrock preset").grid(row=3, column=0, **pad)
+        self.preset_var = tk.StringVar(value=list(PRESETS)[0])
+        ttk.Combobox(r, textvariable=self.preset_var, values=list(PRESETS), width=34, state="readonly").grid(
+            row=3, column=1, columnspan=4, sticky="w", **pad)
+        ttk.Button(r, text="Apply preset", command=self.apply_preset).grid(row=3, column=5, columnspan=2, sticky="we", **pad)
         self.status = ttk.Label(root, text="Idle")
         self.status.grid(row=4, column=0, sticky="w", **pad)
 
@@ -269,8 +287,36 @@ class App(tk.Tk):
     def refresh(self):
         self.windows = [(h, t) for h, t in list_windows() if t != self.title()]
         self.win_box["values"] = [t for _, t in self.windows]
+        self.select_minecraft(quiet=True)
         if self.windows and self.win_box.current() < 0:
             self.win_box.current(0)
+
+    def select_minecraft(self, quiet=False):
+        """Select the Minecraft window. Bedrock's title is exactly 'Minecraft'."""
+        idx = next((i for i, (_, t) in enumerate(self.windows) if t.strip() == "Minecraft"), None)
+        if idx is None:
+            idx = next((i for i, (_, t) in enumerate(self.windows) if "minecraft" in t.lower()), None)
+        if idx is None:
+            if not quiet:
+                messagebox.showwarning("Minecraft", "No Minecraft window found. Open the game, then press Refresh.")
+            return False
+        self.win_box.current(idx)
+        return True
+
+    def apply_preset(self):
+        name = self.preset_var.get()
+        if name not in PRESETS:
+            return
+        self.refresh()
+        if not self.select_minecraft():
+            return
+        self.steps = [dict(x) for x in PRESETS[name]]
+        self.rep_var.set(0)
+        self.jit_var.set(0.0)
+        self.focus_var.set(True)
+        self.nomove_var.set(True)
+        self.redraw(0)
+        self.status.config(text="Bedrock preset loaded - click into the game, then press the hotkey")
 
     def hwnd(self):
         i = self.win_box.current()
