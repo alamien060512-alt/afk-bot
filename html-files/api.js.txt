@@ -3,9 +3,9 @@
 'use strict';
 
 const API = (() => {
-  // On Cloudflare Pages + Render, set window.COLDMC_NETWORK_API to your Render
-  // URL (e.g. https://coldmc-network-api.onrender.com) before this script loads.
-  const BASE = window.COLDMC_NETWORK_API || '';
+  // On Cloudflare Pages + Render, set window.CREEPERGAMES_API to your Render
+  // URL (e.g. https://creepergames-api.onrender.com) before this script loads.
+  const BASE = window.CREEPERGAMES_API || '';
 
   async function req(method, path, body, extraHeaders = {}) {
     const opts = {

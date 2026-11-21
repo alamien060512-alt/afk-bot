@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8"/>
   <meta name="viewport" content="width=device-width,initial-scale=1.0"/>
-  <title>ColdMC Network — Admin Panel</title>
+  <title>CreeperGames — Admin Panel</title>
   <link rel="preconnect" href="https://fonts.googleapis.com"/>
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;900&family=Rajdhani:wght@400;500;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet"/>
@@ -175,7 +175,7 @@ input,textarea{font-family:var(--ff)}
   <aside class="sidebar">
     <div class="sb-logo">
       <span class="sb-logo-icon">▣</span>
-      <span class="sb-logo-text">ColdMC Network</span>
+      <span class="sb-logo-text">CreeperGames</span>
       <span class="sb-logo-badge">ADMIN</span>
     </div>
 
@@ -281,7 +281,7 @@ input,textarea{font-family:var(--ff)}
         <div class="row">
           <div class="field">
             <label>Player Username</label>
-            <input class="inp" id="sim-username" type="text" placeholder="PathumDH" maxlength="24"/>
+            <input class="inp" id="sim-username" type="text" placeholder="Steve" maxlength="24"/>
           </div>
           <div class="field">
             <label>Vote Site</label>
@@ -308,7 +308,7 @@ input,textarea{font-family:var(--ff)}
         <div class="row">
           <div class="field">
             <label>Player Username</label>
-            <input class="inp" id="reset-username" type="text" placeholder="PathumDH" maxlength="24"/>
+            <input class="inp" id="reset-username" type="text" placeholder="Steve" maxlength="24"/>
           </div>
           <div class="field" style="flex:0">
             <label>&nbsp;</label>
@@ -421,7 +421,7 @@ input,textarea{font-family:var(--ff)}
 
 <script>
 // Admin panel client logic - talks to /api/admin/* using the header password entered in the login form below.
-const BACKEND = window.COLDMC_NETWORK_API || '';
+const BACKEND = window.CREEPERGAMES_API || '';
 let PWD = '';
 let ADMIN_NAME = localStorage.getItem('rc_admin_name') || '';
 

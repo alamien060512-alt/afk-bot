@@ -49,9 +49,9 @@ function icon(name, cls = '') {
 'use strict';
 
 let RC = {
-  serverName: 'ColdMC Network',
-  serverIP:   'play.coldmc-network.net',
-  discord:    'https://discord.gg/coldmc-network',
+  serverName: 'CreeperGames',
+  serverIP:   'java.creepers.lol',
+  discord:    '#',
   tagline:    'Bedwars, Dropper, Bridge, Duels and more.',
 };
 
@@ -68,7 +68,7 @@ function buildNav(activeId) {
   <nav class="navbar" id="navbar">
     <div class="nav-inner">
       <a href="index.html" class="nav-logo">
-        <div class="nav-logo-mark" id="nav-logo-mark">RC</div>
+        <div class="nav-logo-mark" id="nav-logo-mark">CG</div>
         <span id="nav-server-name">${RC.serverName}</span>
       </a>
       <div class="nav-links">
@@ -100,7 +100,7 @@ function buildFooter() {
     <div class="footer-grid">
       <div class="footer-brand">
         <div class="nav-logo" style="margin-bottom:0">
-          <div class="nav-logo-mark" id="footer-logo-mark">RC</div>
+          <div class="nav-logo-mark" id="footer-logo-mark">CG</div>
           <span id="footer-name" style="font-size:1.05rem">${RC.serverName}</span>
         </div>
         <p id="footer-tagline">${RC.tagline}</p>
@@ -139,7 +139,7 @@ function buildFooter() {
       </div>
     </div>
     <div class="footer-bottom">
-      <span>© 2026 <span id="footer-copy-name">${RC.serverName}</span> · By PathumDH (Kraken Hive Labs)</span>
+      <span>© 2026 <span id="footer-copy-name">${RC.serverName}</span></span>
       <span style="display:flex;align-items:center;gap:8px">
         <span class="live-dot"></span>
         <span id="footer-ip" style="font-family:var(--f-mono);font-size:.7rem;color:var(--jade)">${RC.serverIP}</span>

@@ -1,8 +1,8 @@
 {
-  "_readme": "ColdMC Network — Full Stack Config. Edit this file to customise everything. Restart the server after changes.",
+  "_readme": "CreeperGames — Full Stack Config. Edit this file to customise everything. Restart the server after changes.",
   "server": {
-    "name": "ColdMC Network",
-    "ip": "games.coldmc.lol",
+    "name": "CreeperGames",
+    "ip": "java.creepers.lol",
     "port": 25565,
     "version": "1.21",
     "tagline": "Your next Minecraft adventure starts here.",
@@ -501,7 +501,7 @@
   ],
   "staffTeam": [
     {
-      "username": "Pathum",
+      "username": "YourName",
       "role": "Owner",
       "tagline": "Built and runs the network."
     },

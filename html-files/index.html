@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8"/>
   <meta name="viewport" content="width=device-width,initial-scale=1.0"/>
-  <title>ColdMC Network — Minecraft Network</title>
+  <title>CreeperGames — Minecraft Network</title>
   <link rel="preconnect" href="https://fonts.googleapis.com"/>
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
   <link href="https://fonts.googleapis.com/css2?family=Syne+Mono&family=Sora:wght@300;400;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet"/>
@@ -185,14 +185,14 @@
       <a href="play.html" class="btn btn-jade" style="font-size:.95rem;padding:14px 32px">▶ &nbsp;Start Playing</a>
     </div>
     <div class="hero-ip" onclick="copyIP()">
-      <div><div class="hip-label">Server IP</div><div class="hip-val" id="hero-ip">play.coldmc-network.net</div></div>
+      <div><div class="hip-label">Server IP</div><div class="hip-val" id="hero-ip">java.creepers.lol</div></div>
       <span style="color:var(--bone-d)">⧉ Copy</span>
     </div>
   </section>
 
   <section class="feat-sec">
     <div class="shell">
-      <div class="section-tag">Why ColdMC Network</div>
+      <div class="section-tag">Why CreeperGames</div>
       <h2 style="font-family:var(--f-display);font-size:clamp(2rem,4vw,3rem);letter-spacing:-.01em;max-width:600px">Built for competition.<br/>Played by champions.</h2>
       <div class="feat-grid">
         <div class="feat-card j reveal"><div class="feat-icon"><span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m14.5 17.5 3-3L21 18l-3.5 3.5z"/><path d="M13 15 4 6l2-2 9 9"/><path d="m6 4-2 2"/></svg></span></div><div class="feat-title">Competitive PvP</div><p class="feat-desc">Fair, skill-based fights in Duels and The Bridge. Strong anti-cheat and no pay-to-win advantages.</p></div>
@@ -278,7 +278,7 @@
           </div>
           <div style="display:flex;align-items:center;gap:16px;flex-wrap:wrap">
             <div onclick="copyIP()" style="cursor:pointer;display:flex;align-items:center;gap:14px;padding:16px 24px;background:var(--void3);border:1px solid var(--jade);border-radius:12px">
-              <span style="font-family:var(--f-mono);font-size:1rem;color:var(--jade)" id="cta-ip">play.coldmc-network.net</span>
+              <span style="font-family:var(--f-mono);font-size:1rem;color:var(--jade)" id="cta-ip">java.creepers.lol</span>
               <span style="color:var(--bone-d);font-size:.8rem">⧉ Copy</span>
             </div>
             <a href="play.html" class="btn btn-jade" style="padding:16px 28px">Explore Game Modes →</a>
@@ -312,7 +312,7 @@
       // Config-driven content
       try {
         const { data: cfg } = await API.cachedConfig();
-        const ip = cfg.server?.ip || 'play.coldmc-network.net';
+        const ip = cfg.server?.ip || 'java.creepers.lol';
         setEl('hero-ip', ip); setEl('cta-ip', ip);
         if (cfg.server?.tagline) setEl('hero-sub', cfg.server.tagline);
         const hp = cfg.homepageStats || {};
