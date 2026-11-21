@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+  <title>EULA — ColdMC Network</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+  <link href="https://fonts.googleapis.com/css2?family=Syne+Mono&family=Sora:wght@300;400;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet"/>
+  <link rel="stylesheet" href="css/global.css"/>
+  <style>
+    .page-bg.bg-info {
+      position: fixed; inset: 0; z-index: -1;
+      background: linear-gradient(to bottom, rgba(8,12,16,.88), rgba(8,12,16,.96)),
+                  url('assets/images/home.png') no-repeat center center;
+      background-size: cover; background-attachment: fixed;
+    }
+    .info-hero { padding: 140px clamp(1rem,4vw,3rem) 40px; text-align: center; }
+    .info-hero h1 { font-family: var(--f-display); font-size: clamp(2.4rem,6vw,4.5rem); letter-spacing: -.02em; line-height: 1; }
+    .info-hero h1 span { color: var(--jade); }
+    .info-hero p { max-width: 600px; margin: 18px auto 0; color: var(--bone-d); font-size: .95rem; line-height: 1.6; }
+    .info-wrap { max-width: 820px; margin: 0 auto; padding: 0 clamp(1rem,4vw,2rem) 100px; }
+    .info-card { background: var(--void3); border: 1px solid var(--border); border-radius: 16px; padding: 28px 32px; margin-bottom: 18px; }
+    .info-card h2 { font-family: var(--f-display); font-size: 1.15rem; letter-spacing: .02em; color: var(--bone); margin-bottom: 12px; }
+    .info-card p, .info-card li { color: var(--bone-d); font-size: .92rem; line-height: 1.75; }
+    .info-card ul, .info-card ol { padding-left: 20px; margin-top: 6px; }
+    .info-card li { margin-bottom: 6px; }
+    .info-card a { color: var(--jade); }
+    .info-updated { font-family: var(--f-mono); font-size: .68rem; color: var(--bone-d); text-align: center; margin-top: 8px; }
+    .info-actions { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 16px; }
+  </style>
+</head>
+<body>
+  <div class="page-bg bg-info"></div>
+  <div id="nav-mount"></div>
+
+  <section class="info-hero">
+    <div class="section-tag" style="justify-content:center">Legal</div>
+    <h1>End User License <span>Agreement</span></h1>
+    <p>Terms for using ColdMC Network alongside Minecraft.</p>
+  </section>
+
+  <div class="info-wrap">
+    <div class="info-card">
+      <h2>Minecraft EULA</h2>
+      <p>ColdMC Network is not an official Minecraft service and is not approved by or associated with Mojang or Microsoft. You must follow the <a href="https://www.minecraft.net/en-us/eula" target="_blank" rel="noopener">Minecraft EULA</a> and the <a href="https://www.minecraft.net/en-us/usage-guidelines" target="_blank" rel="noopener">Minecraft Usage Guidelines</a> when playing here.</p>
+    </div>
+    <div class="info-card">
+      <h2>License to Play</h2>
+      <p>We grant you a limited, non-exclusive, non-transferable right to connect to and play on the server for personal, non-commercial use, as long as you follow our rules and terms.</p>
+    </div>
+    <div class="info-card">
+      <h2>Restrictions</h2>
+      <ul><li>Do not copy, redistribute or resell our custom plugins, maps or resources.</li><li>Do not reverse engineer or attack the server, website or its services.</li><li>Do not use cheats or unauthorized modifications that give an unfair advantage.</li></ul>
+    </div>
+    <div class="info-card">
+      <h2>Ownership</h2>
+      <p>Custom maps, plugins and website content created for ColdMC Network belong to the network and its creators. Your own builds remain yours, but you give us permission to display them (for example in screenshots and trailers).</p>
+    </div>
+    <div class="info-card">
+      <h2>Termination</h2>
+      <p>We may end your access at any time if you break the rules or these terms.</p>
+    </div>
+
+    <div class="info-updated">Last updated: November 2026</div>
+  </div>
+
+  <div id="footer-mount"></div>
+  <script src="js/api.js"></script>
+  <script src="js/shared.js"></script>
+  <script>
+    initPage('');
+    // Fill in the Discord links from config.json (server.discord)
+    (async () => {
+      try {
+        const { data: cfg } = await API.cachedConfig();
+        const d = cfg.server && cfg.server.discord;
+        document.querySelectorAll('[data-discord]').forEach(a => {
+          if (d) { a.href = d; a.target = '_blank'; a.rel = 'noopener'; }
+          else a.style.display = 'none';
+        });
+      } catch {}
+    })();
+  </script>
+</body>
+</html>

@@ -125,17 +125,17 @@ function buildFooter() {
         <h4>Community</h4>
         <a id="footer-discord-2" href="${RC.discord}">Discord Server</a>
         <a href="forums.html">Forums</a>
-        <a href="#">Staff Team</a>
-        <a href="#">Appeals</a>
-        <a href="#">Bug Reports</a>
+        <a href="staff.html">Staff Team</a>
+        <a href="appeals.html">Appeals</a>
+        <a href="bugs.html">Bug Reports</a>
       </div>
       <div class="footer-col">
         <h4>Info</h4>
-        <a href="#">Server Rules</a>
-        <a href="#">Privacy Policy</a>
-        <a href="#">Terms of Service</a>
-        <a href="#">Contact</a>
-        <a href="#">EULA</a>
+        <a href="rules.html">Server Rules</a>
+        <a href="privacy.html">Privacy Policy</a>
+        <a href="terms.html">Terms of Service</a>
+        <a href="contact.html">Contact</a>
+        <a href="eula.html">EULA</a>
       </div>
     </div>
     <div class="footer-bottom">
