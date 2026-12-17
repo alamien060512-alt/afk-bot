@@ -94,3 +94,6 @@ world.afterEvents.itemUseOn.subscribe((ev) => {
 world.beforeEvents.playerBreakBlock.subscribe((ev) => {
   if (ev.itemStack?.typeId === ITEM) ev.cancel = true;
 });
+
+world.afterEvents.worldInitialize?.subscribe(() => {});
+system.runTimeout(() => world.sendMessage("§a[Debug Stick] script loaded"), 40);
