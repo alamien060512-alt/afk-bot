@@ -115,7 +115,8 @@ class Agent extends EventEmitter {
           id &= 0x3ff;
           if (!seen.has(id)) {
             seen.add(id);
-            this.log(`cannot read packet 0x${id.toString(16)} (${buffer.length} bytes): ${String(e.message).slice(0, 100)}`);
+            // 0x148 only draws add-on debug shapes on screen, which a bot does not have
+            (id === 0x148 ? this.debug.bind(this) : this.log)(`cannot read packet 0x${id.toString(16)} (${buffer.length} bytes): ${String(e.message).slice(0, 100)}`);
             this.debug('first bytes: ' + buffer.subarray(0, 96).toString('hex'));
           }
           throw e;
