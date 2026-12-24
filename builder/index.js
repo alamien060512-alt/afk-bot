@@ -19,6 +19,7 @@ const HELP = `Commands (console, or in game as !command from an owner):
   drain <x1> <y1> <z1> <x2> <y2> <z2>
   goto <x> <y> <z>  |  come          walk there / to you
   chests                             list chests in range
+  test                               find which digging message a server rejects (breaks nothing)
   status | inv | stop | help | quit`;
 
 function loadConfig(file) {
@@ -96,6 +97,7 @@ function createBot(cfg, log = (m) => console.log(new Date().toISOString().slice(
     if (cmd === 'status') { const p = a.feet(); return `${bot.busy || 'idle'} at ${p.x} ${p.y} ${p.z}, standing on ${a.world.get(p.x, p.y - 1, p.z).name}, ${36 - a.freeSlots()}/36 slots used`; }
     if (cmd === 'inv') return a.inv.filter(Boolean).map((s) => `${s.count} ${s.name}`).join(', ') || 'empty';
     if (cmd === 'chests') return a.findContainers(a.feet(), cfg.chestRadius).map((p) => `${p.x} ${p.y} ${p.z}`).join(' | ') || 'none in range';
+    if (cmd === 'test') { start('test', () => a.selfTest(log)); return 'testing, about 15 seconds'; }
     if (cmd === 'goto' || cmd === 'come') {
       const t = cmd === 'come' ? whoPos() : (([x, y, z]) => ({ x, y, z }))(coords(args, 3));
       start(cmd, async () => {

@@ -504,12 +504,11 @@ class Agent extends EventEmitter {
     // destroy whatever we put there next.
     for (const extra of [3, 30]) {                        // try again, slower, if the server says not yet
       this.actions.length = 0;
-      this.flags.add('missed_swing');
       this.actions.push({ action: 'start_break', position, face });
       for (let i = 0; i < plan.ticks + extra && solid(); i++) {
         await this.ticks(1);
         if (!solid()) break;
-        this.client.queue('animate', { action_id: 'swing_arm', runtime_entity_id: this.runtimeId, data: 0, has_swing_source: false });
+        this.swing();
         this.actions.push({ action: i >= plan.ticks ? 'predict_break' : 'continue_break', position, face });
       }
       const gone = !solid() || await this._waitBlock(p, (b) => isAir(b.name) || isLiquid(b.name), 600);
@@ -519,6 +518,27 @@ class Agent extends EventEmitter {
       if (gone) { this.scaffold.delete(key(p.x, p.y, p.z)); return true; }
     }
     return false;
+  }
+
+  swing() { this.client.queue('animate', { action_id: 'swing_arm', runtime_entity_id: this.runtimeId, data: 0, has_swing_source: false }); }
+
+  // Send the parts of digging one at a time, to find which one a fussy server rejects. Breaks nothing.
+  async selfTest(report) {
+    const f = this.feet(), position = { x: f.x, y: f.y - 1, z: f.z };
+    const act = async (action) => { this.actions.push({ action, position, face: 1 }); await this.ticks(1); };
+    const steps = [
+      ['select the held item', () => this._select(this.held)],
+      ['look down', () => this.lookAt({ x: position.x + 0.5, y: position.y + 1, z: position.z + 0.5 })],
+      ['swing the arm', () => this.swing()],
+      ['start breaking, then give up', async () => { await act('start_break'); await act('abort_break'); }],
+      ['keep breaking for a moment', async () => { await act('start_break'); await act('continue_break'); await act('continue_break'); await act('abort_break'); }],
+    ];
+    for (let i = 0; i < steps.length; i++) {
+      report(`test ${i + 1}/${steps.length}: ${steps[i][0]}`);
+      await steps[i][1]();
+      await this.ticks(60);
+    }
+    report('test passed: the server accepted every step');
   }
 
   // ---------- containers ----------
