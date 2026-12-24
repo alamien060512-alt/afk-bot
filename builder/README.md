@@ -63,5 +63,5 @@ NetherNet needs the server's port reachable over TCP (the join request) and its 
 ## Food and chat
 
 The bot eats when its hunger is at `eatAt` (default 15 of 20) or lower, using food it carries or takes from
-chests within `chestRadius`. Set `"food": ["bread", ...]` to choose what it may eat. Progress messages are
-printed in its console only; set `"chatReplies": false` to keep it out of game chat completely.
+chests within `chestRadius`. Set `"food": ["bread", ...]` to choose what it may eat. The bot never writes in
+game chat: progress, results and command replies appear in its console only.

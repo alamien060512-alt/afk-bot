@@ -5,6 +5,5 @@
   "offline": false,
   "owners": ["YourGamertag"],
   "chestRadius": 32,
-  "scaffold": ["dirt", "cobblestone", "netherrack", "cobbled_deepslate"],
-  "chatReplies": true
+  "scaffold": ["dirt", "cobblestone", "netherrack", "cobbled_deepslate"]
 }

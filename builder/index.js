@@ -8,7 +8,7 @@ const { loadLitematic } = require('./litematic');
 const DEFAULTS = {
   eatAt: 15,               // eat when hunger (out of 20) is this low
   host: '127.0.0.1', port: 19132, name: 'BuilderBot', offline: false, transport: 'auto', owners: [],
-  chestRadius: 32, schematics: 'schematics', scaffold: ['dirt', 'cobblestone', 'netherrack', 'cobbled_deepslate'], chatReplies: true,
+  chestRadius: 32, schematics: 'schematics', scaffold: ['dirt', 'cobblestone', 'netherrack', 'cobbled_deepslate'],
 };
 
 const HELP = `Commands (console, or in game as !command from an owner):
@@ -48,11 +48,8 @@ function createBot(cfg, log = (m) => console.log(new Date().toISOString().slice(
   const bot = { cfg, agent: null, jobs: null, busy: null };
   let retry = 0;
 
-  const say = (m) => {
-    log(m);
-    const a = bot.agent;
-    if (cfg.chatReplies && a && a.spawned) a.client.queue('text', { needs_translation: false, category: 'authored', type: 'chat', source_name: cfg.name, message: String(m).slice(0, 400), xuid: '', platform_chat_id: '', has_filtered_message: false });
-  };
+  // Results and replies go to this console only; the bot never writes in the server's chat.
+  const say = (m) => log(m);
 
   bot.connect = async () => {
     const a = bot.agent = new Agent(cfg, log);
