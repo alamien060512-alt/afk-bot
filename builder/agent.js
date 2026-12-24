@@ -94,11 +94,29 @@ class Agent extends EventEmitter {
     });
     c.on('kick', (p) => this.log('KICKED: ' + (p.message || p.reason || JSON.stringify(p))));
     this._reportUnreadable(c);
+    this._recordSent(c);
     c.on('error', (e) => {
       if (/^Read error/.test(e.message)) return;          // reported once per packet type by _reportUnreadable
       this.log('client error: ' + e.message);
     });
     c.on('close', () => { this.spawned = false; clearInterval(this.ticker); this.stopRequested = true; this.emit('closed'); });
+  }
+
+  // If the server rejects something we sent, say what it was and what we had just sent.
+  _recordSent(c) {
+    const recent = [], queue = c.queue.bind(c);
+    c.queue = (name, params) => {
+      let what = name;
+      if (name === 'player_auth_input') what = params.block_action ? 'auth_input:' + params.block_action[0].action : null;
+      else if (name === 'inventory_transaction') what = 'click:face' + params.transaction.transaction_data.face;
+      else if (name === 'item_stack_request') what = 'move_items:' + params.requests[0].actions[0].type_id;
+      else if (name === 'subchunk_request') what = null;
+      if (what) { recent.push(what); if (recent.length > 12) recent.shift(); }
+      queue(name, params);
+    };
+    const report = () => this.log('last messages sent: ' + (recent.join(', ') || 'none'));
+    c.on('packet_violation_warning', (p) => { this.log(`SERVER REJECTED packet ${p.packet_id}: ${p.reason || p.violation_type}`); report(); });
+    c.on('kick', report);
   }
 
   // Say which packets cannot be decoded (once each), instead of one error per packet.
