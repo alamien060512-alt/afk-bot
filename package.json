@@ -1,10 +1,20 @@
 {
   "name": "afk-bot-multi",
   "version": "1.0.0",
-  "description": "Multi-account Minecraft Bedrock bot with a web dashboard (port 8000) and console.",
+  "description": "Multi-account Minecraft Bedrock bot with a web dashboard (port 8000) and console. Plus a builder bot that builds .litematic schematics.",
   "private": true,
   "license": "MIT",
-  "engines": { "node": ">=18" },
-  "scripts": { "start": "node bot/index.js", "test": "node bot/test.js" },
-  "dependencies": { "bedrock-protocol": "^3.60.1" }
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "start": "node bot/index.js",
+    "test": "node bot/test.js && node builder/test/test.js",
+    "builder": "node builder/index.js"
+  },
+  "dependencies": {
+    "bedrock-protocol": "^3.62.0",
+    "minecraft-data": "^3.120.0",
+    "prismarine-nbt": "^2.0.0"
+  }
 }

@@ -1,5 +1,7 @@
 # Multi-account Bedrock bot
 
+There is also a **[builder bot](builder/README.md)** that builds `.litematic` schematics (`npm run builder`).
+
 Runs up to **5 Microsoft/Xbox accounts** on a Minecraft **Bedrock** server (default `bagelsmp.com:19132`), with a
 **web dashboard on port 8000** and a **console**. Built on the same approach as
 [DonutSMP-Scanner-Bot](https://github.com/imhungry1480-dev/DonutSMP-Scanner-Bot) (bedrock-protocol, device-code login,

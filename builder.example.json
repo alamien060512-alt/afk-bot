@@ -1,0 +1,10 @@
+{
+  "host": "your.server.address",
+  "port": 19132,
+  "name": "BuilderBot",
+  "offline": false,
+  "owners": ["YourGamertag"],
+  "chestRadius": 32,
+  "scaffold": ["dirt", "cobblestone", "netherrack", "cobbled_deepslate"],
+  "chatReplies": true
+}
