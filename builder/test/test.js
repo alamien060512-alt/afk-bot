@@ -52,6 +52,14 @@ const { createBot, DEFAULTS } = require('../index');
   assert.strictEqual(sub.layers[0][0], stone.id);
   assert.strictEqual(sub.layers[0][1], grass.id);
 
+  // the other numbering: position in the palette, with add-on blocks slotted in by name
+  blocks.setNumbering(false);
+  const airIndex = blocks.air;
+  assert.ok(airIndex < 25000 && blocks.get(airIndex).name === 'air');
+  blocks.setNumbering(false, [{ name: 'my:block', count: 3 }]);
+  assert.ok(blocks.air === airIndex || blocks.air === airIndex + 3);
+  blocks.setNumbering(true);
+
   // ---- path finding and physics on a small world ----
   const world = new World(blocks);
   for (let x = -1; x <= 1; x++) for (let z = -1; z <= 1; z++) world.columns.add(x + ',' + z);

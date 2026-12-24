@@ -22,6 +22,8 @@ function raknetPing(host, port, timeout = 3000, tries = 3) {
 async function check(host, port) {
   const [pong, nethernet] = await Promise.all([raknetPing(host, port), probe(host, port)]);
   const lines = [`RakNet ping (UDP): ${pong ? `answered - "${pong[1]}", version ${pong[3]}, protocol ${pong[2]}` : 'no answer'}`, `NetherNet (TCP): ${nethernet ? 'answered' : 'no answer'}`];
+  const { Versions, CURRENT_VERSION } = require('bedrock-protocol/src/options');
+  if (nethernet && nethernet.version) lines.push(`Server version ${nethernet.version}, protocol ${nethernet.protocol}. The bot speaks ${CURRENT_VERSION}, protocol ${Versions[CURRENT_VERSION]}.`);
   if (nethernet) lines.push('=> NetherNet server: the bot can join it ("transport": "auto" or "nethernet").');
   else if (pong) lines.push('=> RakNet server: the bot can join it. Set "version" in builder.json if it differs from the one the bot uses.');
   else lines.push('=> Nothing answered. Check the address and port, turn off any VPN, and allow Node.js through the firewall.\n   (Some RakNet servers ignore pings, so the bot still tries RakNet.)');

@@ -18,7 +18,9 @@ async function createClient(cfg, log) {
   const jsp = !!global.__rakStub;
   const host = (await require('dns').promises.lookup(cfg.host, { family: 4 })).address;
   const { probe, useHttpSignalling } = require('./nethernet-http');
-  const nethernet = cfg.transport === 'nethernet' || (cfg.transport !== 'raknet' && await probe(host, cfg.port));
+  const info = cfg.transport === 'raknet' ? null : await probe(host, cfg.port);
+  const nethernet = cfg.transport === 'nethernet' || !!info;
+  if (info && info.version) log(`server is version ${info.version} (protocol ${info.protocol}), the bot speaks ${cfg.version || require('bedrock-protocol/src/options').CURRENT_VERSION}`);
   log(`connecting over ${nethernet ? 'NetherNet' : 'RakNet'}`);
   const client = bedrock.createClient({
     host, port: cfg.port, username: cfg.name, offline: !!cfg.offline,

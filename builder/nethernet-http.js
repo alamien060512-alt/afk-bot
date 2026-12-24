@@ -20,9 +20,13 @@ function request(host, port, method, path, body, timeout = 10000) {
   });
 }
 
-// Does a NetherNet server answer on this address?
+// Does a NetherNet server answer on this address? Returns what it says about itself ({version, protocol, ...}).
 async function probe(host, port, timeout = 4000) {
-  try { return (await request(host, port, 'GET', '/v1/join', null, timeout)).status === 200; } catch { return false; }
+  try {
+    const r = await request(host, port, 'GET', '/v1/join', null, timeout);
+    if (r.status !== 200) return null;
+    try { return JSON.parse(r.body) || {}; } catch { return {}; }
+  } catch { return null; }
 }
 
 // The server wants proof of who is connecting inside the offer. A signed-in client already has one from

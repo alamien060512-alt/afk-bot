@@ -40,11 +40,13 @@ class Agent extends EventEmitter {
     const c = this.client = await createClient(this.cfg, this.log);
     c.on('start_game', (p) => {
       this.runtimeId = p.runtime_entity_id;
-      this.hashed = p.block_network_ids_are_hashes;
+      const custom = (p.block_properties || []).map((b) => ({ name: b.name, count: stateCount(b.state) }));
+      const added = this.blocks.setNumbering(!!p.block_network_ids_are_hashes, custom);
+      this.debug(`block ids are ${p.block_network_ids_are_hashes ? 'hashes' : 'palette positions'}`);
+      if (added) this.log(`this server has ${added} add-on blocks${p.block_network_ids_are_hashes ? '' : '; check that block names look right before digging'}`);
       this.creative = /creative/.test(String(p.player_gamemode));
       this.tick = toBig(p.current_tick);
       this._teleport(p.player_position);
-      if (!this.hashed) this.log('WARNING: this server does not use hashed block ids; block names may be wrong');
     });
     c.on('item_registry', (p) => { for (const i of p.itemstates) this.items.set(i.runtime_id, short(i.name)); });
     c.on('spawn', () => {
@@ -91,8 +93,38 @@ class Agent extends EventEmitter {
       if (from && from !== this.cfg.name && message) this.emit('chat', from, message);
     });
     c.on('kick', (p) => this.log('KICKED: ' + (p.message || p.reason || JSON.stringify(p))));
-    c.on('error', (e) => this.log('client error: ' + e.message));
+    this._reportUnreadable(c);
+    c.on('error', (e) => {
+      if (/^Read error/.test(e.message)) return;          // reported once per packet type by _reportUnreadable
+      this.log('client error: ' + e.message);
+    });
     c.on('close', () => { this.spawned = false; clearInterval(this.ticker); this.stopRequested = true; this.emit('closed'); });
+  }
+
+  // Say which packets cannot be decoded (once each), instead of one error per packet.
+  _reportUnreadable(c) {
+    const seen = new Set();
+    const wrap = () => {
+      if (!c.deserializer || c.deserializer.reporting) return;
+      const parse = c.deserializer.parsePacketBuffer.bind(c.deserializer);
+      c.deserializer.reporting = true;
+      c.deserializer.parsePacketBuffer = (buffer) => {
+        try { return parse(buffer); } catch (e) {
+          let id = 0, shift = 0, i = 0, byte;
+          do { byte = buffer[i++]; id |= (byte & 0x7f) << shift; shift += 7; } while (byte & 0x80);
+          id &= 0x3ff;
+          if (!seen.has(id)) {
+            seen.add(id);
+            this.log(`cannot read packet 0x${id.toString(16)} (${buffer.length} bytes): ${String(e.message).slice(0, 100)}`);
+            this.debug('first bytes: ' + buffer.subarray(0, 96).toString('hex'));
+          }
+          throw e;
+        }
+      };
+    };
+    wrap();
+    c.once('connect_allowed', wrap);
+    c.once('session', wrap);
   }
 
   close() { clearInterval(this.ticker); this.stopRequested = true; if (this.client) try { this.client.close(); } catch {} }
@@ -517,6 +549,12 @@ class Agent extends EventEmitter {
 }
 
 const plain = (s) => String(s || '').replace(/§./g, '').trim();   // drop colour codes
+// How many states an add-on block has, from its property definitions.
+function stateCount(nbtState) {
+  const props = nbtState && nbtState.value && nbtState.value.properties;
+  const list = (props && props.value && props.value.value) || [];
+  return list.reduce((n, pr) => n * Math.max(1, ((pr.enum && pr.enum.value && pr.enum.value.value) || []).length), 1);
+}
 const zero = () => ({ x: 0, y: 0, z: 0 });
 const toBig = (v) => (typeof v === 'bigint' ? v : Array.isArray(v) ? (BigInt(v[0]) << 32n) | BigInt(v[1] >>> 0) : BigInt(v || 0));
 

@@ -23,23 +23,49 @@ class Blocks {
     const dir = require('path').join(require.resolve('minecraft-data'), '..', 'minecraft-data/data');
     const paths = require(dir + '/dataPaths.json').bedrock[version];
     const states = require(`${dir}/${paths.blockStates}/blockStates.json`);
-    this.byId = new Map();
-    this.ids = new Map();                 // "name|k=v,..." -> network id
-    for (const s of states) {
-      const name = short(s.name);
-      const id = hashState('minecraft:' + name, s.states);
-      const plain = {};
-      for (const [k, v] of Object.entries(s.states)) plain[k] = v.value;
-      this.byId.set(id, { id, name, states: plain });
-      this.ids.set(stateKey(name, plain), id);
-    }
+    this.states = states;                  // in the game's palette order
     this.info = new Map(mcData.blocksArray.map((b) => [b.name, b]));
-    this.air = this.ids.get('air|');
     this.unknown = { id: -1, name: 'unknown', states: {} };
+    this.setNumbering(true);
+  }
+
+  // Servers number block states either by a hash of the state (the default) or by position in the palette
+  // (block-network-ids-are-hashes=false). The palette is ordered by the 64-bit FNV-1 hash of the block name,
+  // which is where add-on blocks (`custom`, from start_game) slot in and shift everything after them.
+  setNumbering(hashed, custom = []) {
+    this.hashed = hashed;
+    this.byId = new Map();
+    this.ids = new Map();                  // "name|k=v,..." -> network id
+    let list = this.states.map((s) => ({ name: short(s.name), states: Object.fromEntries(Object.entries(s.states).map(([k, v]) => [k, v.value])), typed: s.states }));
+    // the server also lists some built-in blocks there; only the ones we do not know are really new
+    const known = new Set(list.map((s) => s.name));
+    custom = custom.filter((c) => !known.has(short(c.name)));
+    if (!hashed && custom.length) list = withCustom(list, custom);
+    list.forEach((s, index) => {
+      const id = hashed ? hashState('minecraft:' + s.name, s.typed) : index;
+      this.byId.set(id, { id, name: s.name, states: s.states });
+      this.ids.set(stateKey(s.name, s.states), id);
+    });
+    this.air = this.ids.get('air|');
+    return custom.length;
   }
 
   get(id) { return this.byId.get(id >>> 0) || this.unknown; }
   find(name, states = {}) { return this.byId.get(this.ids.get(stateKey(name, states))); }
+}
+
+function fnv64(text) {
+  let h = 0xcbf29ce484222325n;
+  for (const byte of Buffer.from(text)) h = BigInt.asUintN(64, h * 0x100000001b3n) ^ BigInt(byte);
+  return h;
+}
+
+// custom: [{ name, count }] - add-on blocks and how many states each has
+function withCustom(list, custom) {
+  const groups = new Map();
+  for (const s of list) { if (!groups.has(s.name)) groups.set(s.name, { full: 'minecraft:' + s.name, states: [] }); groups.get(s.name).states.push(s); }
+  for (const c of custom) groups.set(c.name, { full: c.name, states: Array.from({ length: c.count }, () => ({ name: c.name, states: {} })) });
+  return [...groups.values()].map((g) => [fnv64(g.full), g.states]).sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0)).flatMap((g) => g[1]);
 }
 
 function stateKey(name, states) {
@@ -78,4 +104,4 @@ const replaceable = (b) => REPLACEABLE.test(b.name) || isAir(b.name);
 // A block you can place other blocks against.
 const isSupport = (b) => b.name !== 'unknown' && !replaceable(b) && !isLiquid(b.name);
 
-module.exports = { Blocks, hashState, fnv1a, short, isAir, isWater, isLava, isLiquid, isContainer, height, replaceable, isSupport, HAZARD };
+module.exports = { Blocks, hashState, fnv1a, fnv64, short, isAir, isWater, isLava, isLiquid, isContainer, height, replaceable, isSupport, HAZARD };
