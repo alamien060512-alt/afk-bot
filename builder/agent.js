@@ -9,6 +9,9 @@ const physics = require('./physics');
 const { createClient } = require('./net');
 
 const EYE = 1.62, REACH = 4.5, MIN_SUB = -4, MAX_SUB = 19;
+// What the bot will eat, best first. Nothing poisonous, and no golden apples.
+const FOODS = ['cooked_beef', 'cooked_porkchop', 'golden_carrot', 'cooked_mutton', 'cooked_salmon', 'cooked_chicken', 'cooked_rabbit', 'cooked_cod',
+  'bread', 'baked_potato', 'pumpkin_pie', 'beetroot_soup', 'mushroom_stew', 'rabbit_stew', 'carrot', 'apple', 'melon_slice', 'sweet_berries', 'cookie', 'dried_kelp'];
 // How we describe an item we hold when sending it. The server goes by the slot number, so leave out the
 // stack id: Geyser (Java servers) expects it in a different shape from the official server and kicks otherwise.
 const held = (item) => {
@@ -28,6 +31,7 @@ class Agent extends EventEmitter {
     this.items = new Map();                  // network id -> name
     this.inv = new Array(36).fill(null);     // inventory slots, 0-8 are the hotbar
     this.held = 0;
+    this.hunger = 20;
     this.pos = { x: 0, y: 0, z: 0, vy: 0, onGround: false };
     this.yaw = 0; this.pitch = 0; this.tick = 0n;
     this.want = {}; this.flags = new Set(); this.actions = [];
@@ -73,6 +77,11 @@ class Agent extends EventEmitter {
     c.on('change_dimension', () => this.world.clear());
     c.on('move_player', (p) => { if (String(p.runtime_id) === String(this.runtimeId)) { this._teleport(p.position); this.flags.add('handled_teleport'); } else this._movePlayer(p.runtime_id, p.position); });
     c.on('correct_player_move_prediction', (p) => { this._teleport(p.position); this.pos.vy = p.delta ? p.delta.y : 0; this.pos.onGround = !!p.on_ground; });
+    c.on('update_attributes', (p) => {
+      if (String(p.runtime_entity_id) !== String(this.runtimeId)) return;
+      const hunger = p.attributes.find((x) => x.name === 'minecraft:player.hunger');
+      if (hunger) this.hunger = hunger.current;
+    });
     c.on('respawn', (p) => {
       if (p.state === 0) { this.dead = true; c.queue('respawn', { position: p.position, state: 2, runtime_entity_id: this.runtimeId }); }
       if (p.state === 1) {
@@ -415,6 +424,32 @@ class Agent extends EventEmitter {
     this.client.queue('mob_equipment', { runtime_entity_id: this.runtimeId, item: held(this.inv[slot]), slot, selected_slot: slot, window_id: 'inventory' });
   }
 
+  // ---------- eating ----------
+  hungry() { return !this.creative && this.hunger <= this.cfg.eatAt; }
+  foodName() { return (this.cfg.food || FOODS).find((n) => this.count(n) > 0); }
+
+  // Eat what we carry until nearly full. Each helping is "use item" and then standing still while chewing.
+  async eat() {
+    this.want = {};
+    for (let i = 0; i < 8 && this.hunger < 18; i++) {
+      const name = this.foodName();
+      if (!name || !(await this.equip(name))) break;
+      const before = this.hunger;
+      await this.ticks(3);
+      this.client.queue('inventory_transaction', { transaction: {
+        legacy: { legacy_request_id: 0 }, transaction_type: 'item_use', actions: [],
+        transaction_data: {
+          action_type: 'click_air', trigger_type: 'player_input', block_position: zero(), face: 255, hotbar_slot: this.held, hand: 'main_hand',
+          held_item: held(this.inv[this.held]), player_pos: this.eye(), click_pos: zero(), block_runtime_id: 0, client_prediction: 'success', client_cooldown_state: 'off',
+        },
+      } });
+      for (let t = 0; t < 60 && this.hunger <= before; t++) await this.ticks(1);
+      if (this.hunger <= before) return this.log(`I could not eat the ${name}`);
+      this.debug(`ate ${name}, hunger ${this.hunger}/20`);
+      await this.ticks(3);
+    }
+  }
+
   // ---------- using blocks ----------
   // Click face `face` of the block at `ref` with what is in the hand.
   _click(ref, face, click) {
@@ -615,4 +650,4 @@ function stateCount(nbtState) {
 const zero = () => ({ x: 0, y: 0, z: 0 });
 const toBig = (v) => (typeof v === 'bigint' ? v : Array.isArray(v) ? (BigInt(v[0]) << 32n) | BigInt(v[1] >>> 0) : BigInt(v || 0));
 
-module.exports = { Agent, Stopped, REACH, EYE };
+module.exports = { FOODS, Agent, Stopped, REACH, EYE };

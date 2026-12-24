@@ -1,5 +1,6 @@
 // The work: restock from chests, drain liquids, dig areas, build schematics.
 'use strict';
+const { FOODS } = require('./agent');
 const { key, FACES } = require('./vec');
 const { isAir, isLiquid, isContainer, isSupport, replaceable } = require('./blocks');
 const { placements, itemFor, stage, matches } = require('./orient');
@@ -18,8 +19,8 @@ function* cells(box) {
 const volume = (b) => (b.max.x - b.min.x + 1) * (b.max.y - b.min.y + 1) * (b.max.z - b.min.z + 1);
 
 class Jobs {
-  constructor(agent, report = agent.log) {
-    this.a = agent; this.report = report;
+  constructor(agent, report = agent.log, progress = agent.log) {
+    this.a = agent; this.report = report; this.progress = progress;
     this.chests = new Map();                 // key -> { pos, items: {name: count} } as last seen
   }
 
@@ -76,6 +77,22 @@ class Jobs {
     return a._scaffoldCount() > 0;
   }
 
+  // ---------- food ----------
+  // Called between blocks: eat when hungry, fetching food from chests if we carry none.
+  async feed(exclude) {
+    const a = this.a;
+    if (!a.hungry() || Date.now() < (this.noFoodUntil || 0)) return;
+    for (const name of a.cfg.food || FOODS) {
+      if (a.foodName()) break;
+      await this.restock({ [name]: 16 }, a.feet(), exclude);
+    }
+    if (!a.foodName()) {
+      this.noFoodUntil = Date.now() + 5 * 60000;
+      return this.report(`I am hungry (${a.hunger}/20): put food in a chest within ${a.cfg.chestRadius} blocks, or give me some`);
+    }
+    await a.eat();
+  }
+
   // ---------- liquids ----------
   // Replace liquid in the box with filler. Sources first; flowing liquid dries up by itself.
   async drain(box, around = box.min) {
@@ -93,6 +110,7 @@ class Jobs {
       }
       targets = targets.filter((p) => !failed.has(key(p.x, p.y, p.z)) && a.supportFaces(p).length);
       if (!targets.length) return { filled, left: wet.length };
+      await this.feed(box);
       if (!(await this.ensureScaffold(around, box))) throw new Error(`no filler blocks (${a.scaffoldList().join(', ')}) to drain with`);
       // lowest layer first, then nearest
       const here = a.feet();
@@ -117,6 +135,7 @@ class Jobs {
   // ---------- digging ----------
   async digBlock(p, around, exclude) {
     const a = this.a;
+    await this.feed(exclude);
     for (const f of FACES) {                                   // never let liquid into the hole
       const n = { x: p.x + f[0], y: p.y + f[1], z: p.z + f[2] };
       if (isLiquid(this.world(n).name)) { await this.ensureScaffold(around, exclude); await this.plug(n); }
@@ -142,7 +161,7 @@ class Jobs {
         for (let i = 1; i < todo.length; i++) if (dist(todo[i], here) < dist(todo[best], here)) best = i;
         const [p] = todo.splice(best, 1);
         if (!this.diggable(p)) continue;
-        if (await this.digBlock(p, box.min, box)) { if (++dug % 50 === 0) this.report(`dug ${dug} blocks, now on layer y=${y}`); } else failed.push(p);
+        if (await this.digBlock(p, box.min, box)) { if (++dug % 50 === 0) this.progress(`dug ${dug} blocks, now on layer y=${y}`); } else failed.push(p);
       }
     }
     for (const p of failed.splice(0)) if (this.diggable(p) && !(await this.digBlock(p, box.min, box))) failed.push(p); else dug++;
@@ -195,7 +214,7 @@ class Jobs {
     try {
       // 1. make the site safe and empty
       const d = await this.drain(grow(box, 1), origin);
-      if (d.filled) this.report(`plugged ${d.filled} water/lava blocks around the site`);
+      if (d.filled) this.progress(`plugged ${d.filled} water/lava blocks around the site`);
       const inWay = [...cells(box)].filter((p) => {
         const t = wanted.get(key(p.x, p.y, p.z));
         if (!this.diggable(p)) return false;
@@ -208,7 +227,7 @@ class Jobs {
       let left = tasks.filter((t) => !this.done(t));
       const lacking = new Set();
       for (let pass = 1; pass <= 3 && left.length; pass++) {
-        if (pass > 1) this.report(`pass ${pass}: ${left.length} blocks to fix`);
+        if (pass > 1) this.progress(`pass ${pass}: ${left.length} blocks to fix`);
         await this.placeAll(left, tasks, box, lacking);
         await a.ticks(20);
         left = tasks.filter((t) => !this.done(t));
@@ -252,7 +271,7 @@ class Jobs {
       }
       const ok = await this.placeOne(t, box);
       if (!ok) a.debug(`could not place ${t.item} at ${t.x} ${t.y} ${t.z}: ${this.why}`);
-      if (ok) { if (++placed % 25 === 0) this.report(`placed ${placed}, ${queue.length} to go`); }
+      if (ok) { if (++placed % 25 === 0) this.progress(`placed ${placed}, ${queue.length} to go`); }
     }
   }
 
@@ -302,6 +321,7 @@ class Jobs {
 
   async placeOne(t, box) {
     const a = this.a;
+    await this.feed(box);
     const k = key(t.x, t.y, t.z);
     let have = this.world(t);
     const slabHalf = t.count === 2 && have.name === t.item;
@@ -382,7 +402,7 @@ class Jobs {
   async cleanScaffold() {
     const a = this.a;
     const list = [...a.scaffold].map((k) => { const [x, y, z] = k.split(',').map(Number); return { x, y, z }; }).sort((p, q) => q.y - p.y);
-    if (list.length) this.report(`removing ${list.length} temporary blocks`);
+    if (list.length) this.progress(`removing ${list.length} temporary blocks`);
     for (const p of list) {
       if (!a.scaffold.has(key(p.x, p.y, p.z))) continue;
       if (a.cfg.scaffold.includes(this.world(p).name) && !a.keep(p.x, p.y, p.z)) await this.digBlock(p, p);

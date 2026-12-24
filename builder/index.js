@@ -6,6 +6,7 @@ const { Jobs } = require('./jobs');
 const { loadLitematic } = require('./litematic');
 
 const DEFAULTS = {
+  eatAt: 15,               // eat when hunger (out of 20) is this low
   host: '127.0.0.1', port: 19132, name: 'BuilderBot', offline: false, transport: 'auto', owners: [],
   chestRadius: 32, schematics: 'schematics', scaffold: ['dirt', 'cobblestone', 'netherrack', 'cobbled_deepslate'], chatReplies: true,
 };
@@ -55,7 +56,7 @@ function createBot(cfg, log = (m) => console.log(new Date().toISOString().slice(
 
   bot.connect = async () => {
     const a = bot.agent = new Agent(cfg, log);
-    bot.jobs = new Jobs(a, say);
+    bot.jobs = new Jobs(a, say, log);       // progress stays on the console, out of game chat
     a.once('ready', () => { retry = 0; log('spawned and ready'); });
     a.on('chat', (from, text) => {
       if (!text.startsWith('!')) return;
@@ -94,7 +95,7 @@ function createBot(cfg, log = (m) => console.log(new Date().toISOString().slice(
     const who = from && a.players.get(from);
     const whoPos = () => { if (!who) throw new Error('I cannot see you'); return { x: Math.floor(who.pos.x), y: Math.floor(who.pos.y - 1.62 + 0.1), z: Math.floor(who.pos.z) }; };
     if (cmd === 'stop') { if (!bot.busy) return 'nothing to stop'; a.stopRequested = true; return 'stopping ' + bot.busy; }
-    if (cmd === 'status') { const p = a.feet(); return `${bot.busy || 'idle'} at ${p.x} ${p.y} ${p.z}, standing on ${a.world.get(p.x, p.y - 1, p.z).name}, ${36 - a.freeSlots()}/36 slots used`; }
+    if (cmd === 'status') { const p = a.feet(); return `${bot.busy || 'idle'} at ${p.x} ${p.y} ${p.z}, hunger ${a.hunger}/20, standing on ${a.world.get(p.x, p.y - 1, p.z).name}, ${36 - a.freeSlots()}/36 slots used`; }
     if (cmd === 'inv') return a.inv.map((s, i) => s && `slot ${i + 1}${i === a.held ? ' (in hand)' : ''}: ${s.count} ${s.name}`).filter(Boolean).join(', ') || 'empty';
     if (cmd === 'chests') return a.findContainers(a.feet(), cfg.chestRadius).map((p) => `${p.x} ${p.y} ${p.z}`).join(' | ') || 'none in range';
     if (cmd === 'test') { const from = Math.min(5, Math.max(1, Math.floor(+args[0]) || 1)); start('test', () => a.selfTest(log, from)); return 'testing, up to 15 seconds'; }

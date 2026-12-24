@@ -59,3 +59,9 @@ NetherNet needs the server's port reachable over TCP (the join request) and its 
 * `"offline": true` skips the Microsoft sign-in, for servers with `online-mode=false`.
 
 `npm test` runs the offline tests. `"debug": true` in `builder.json` logs why a block could not be placed.
+
+## Food and chat
+
+The bot eats when its hunger is at `eatAt` (default 15 of 20) or lower, using food it carries or takes from
+chests within `chestRadius`. Set `"food": ["bread", ...]` to choose what it may eat. Progress messages are
+printed in its console only; set `"chatReplies": false` to keep it out of game chat completely.
