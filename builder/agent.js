@@ -9,6 +9,13 @@ const physics = require('./physics');
 const { createClient } = require('./net');
 
 const EYE = 1.62, REACH = 4.5, MIN_SUB = -4, MAX_SUB = 19;
+// How we describe an item we hold when sending it. The server goes by the slot number, so leave out the
+// stack id: Geyser (Java servers) expects it in a different shape from the official server and kicks otherwise.
+const held = (item) => {
+  if (!item) return AIR_ITEM;
+  const { stack_id, ...raw } = item.raw;
+  return { ...raw, has_stack_id: false };
+};
 const AIR_ITEM = { network_id: 0, count: 0, metadata: 0, has_stack_id: false, block_runtime_id: 0, extra: { has_nbt: false, can_place_on: [], can_destroy: [] } };
 class Stopped extends Error { constructor() { super('stopped'); } }
 
@@ -405,7 +412,7 @@ class Agent extends EventEmitter {
   _select(slot, always = false) {
     if (slot === this.held && !always) return;
     this.held = slot;
-    this.client.queue('mob_equipment', { runtime_entity_id: this.runtimeId, item: this.inv[slot] ? this.inv[slot].raw : AIR_ITEM, slot, selected_slot: slot, window_id: 'inventory' });
+    this.client.queue('mob_equipment', { runtime_entity_id: this.runtimeId, item: held(this.inv[slot]), slot, selected_slot: slot, window_id: 'inventory' });
   }
 
   // ---------- using blocks ----------
@@ -420,7 +427,7 @@ class Agent extends EventEmitter {
       legacy: { legacy_request_id: 0 }, transaction_type: 'item_use', actions: [],
       transaction_data: {
         action_type: 'click_block', trigger_type: 'player_input', block_position: ref, face, hotbar_slot: this.held, hand: 'main_hand',
-        held_item: item ? item.raw : AIR_ITEM, player_pos: this.eye(), click_pos: click, block_runtime_id: target, client_prediction: 'success', client_cooldown_state: 'off',
+        held_item: held(item), player_pos: this.eye(), click_pos: click, block_runtime_id: target, client_prediction: 'success', client_cooldown_state: 'off',
       },
     } });
     action('stop_item_use_on');
@@ -506,18 +513,21 @@ class Agent extends EventEmitter {
     const position = { x: p.x, y: p.y, z: p.z };
     // One action per tick, and nothing more once the block is gone: a late "predict_break" would
     // destroy whatever we put there next.
-    for (const extra of [3, 30]) {                        // try again, slower, if the server says not yet
+    for (const extra of [1, 20]) {                        // try again, slower, if the server says not yet
       this.actions.length = 0;
       this.actions.push({ action: 'start_break', position, face });
       for (let i = 0; i < plan.ticks + extra && solid(); i++) {
         await this.ticks(1);
         if (!solid()) break;
         this.swing();
-        this.actions.push({ action: i >= plan.ticks ? 'predict_break' : 'continue_break', position, face });
+        this.actions.push({ action: 'continue_break', position, face });
       }
+      // "I have broken it" exactly once: Geyser objects to it being said again
+      if (solid()) { await this.ticks(1); this.actions.push({ action: 'predict_break', position, face }); }
       const gone = !solid() || await this._waitBlock(p, (b) => isAir(b.name) || isLiquid(b.name), 600);
       this.actions.length = 0;
-      this.actions.push({ action: gone ? 'stop_break' : 'abort_break', position, face });
+      // Nothing more to say after a break: Geyser (Java servers) kicks for 'stop_break'.
+      if (!gone) this.actions.push({ action: 'abort_break', position, face });
       await this.ticks(2);
       if (gone) { this.scaffold.delete(key(p.x, p.y, p.z)); return true; }
     }
@@ -533,7 +543,7 @@ class Agent extends EventEmitter {
     const steps = [
       ['select the held item', () => {
         const item = this.inv[this.held];
-        report(`  slot ${this.held + 1}: ${item ? item.name : 'empty'} ${JSON.stringify(item ? item.raw : AIR_ITEM, (k, v) => (typeof v === 'bigint' ? String(v) : v)).slice(0, 700)}`);
+        report(`  slot ${this.held + 1}: ${item ? item.name : 'empty'} ${JSON.stringify(held(item), (k, v) => (typeof v === 'bigint' ? String(v) : v)).slice(0, 700)}`);
         this._select(this.held, true);
       }],
       ['look down', () => this.lookAt({ x: position.x + 0.5, y: position.y + 1, z: position.z + 0.5 })],

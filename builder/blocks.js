@@ -64,7 +64,7 @@ function fnv64(text) {
 function withCustom(list, custom) {
   const groups = new Map();
   for (const s of list) { if (!groups.has(s.name)) groups.set(s.name, { full: 'minecraft:' + s.name, states: [] }); groups.get(s.name).states.push(s); }
-  for (const c of custom) groups.set(c.name, { full: c.name, states: Array.from({ length: c.count }, () => ({ name: c.name, states: {} })) });
+  for (const c of custom) groups.set(c.name, { full: c.name, states: Array.from({ length: c.count }, () => ({ name: c.name.replace(/^geyser_custom:/, ''), states: {} })) });
   return [...groups.values()].map((g) => [fnv64(g.full), g.states]).sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0)).flatMap((g) => g[1]);
 }
 
