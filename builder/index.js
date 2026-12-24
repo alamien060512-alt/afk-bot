@@ -93,7 +93,7 @@ function createBot(cfg, log = (m) => console.log(new Date().toISOString().slice(
     const who = from && a.players.get(from);
     const whoPos = () => { if (!who) throw new Error('I cannot see you'); return { x: Math.floor(who.pos.x), y: Math.floor(who.pos.y - 1.62 + 0.1), z: Math.floor(who.pos.z) }; };
     if (cmd === 'stop') { if (!bot.busy) return 'nothing to stop'; a.stopRequested = true; return 'stopping ' + bot.busy; }
-    if (cmd === 'status') { const p = a.feet(); return `${bot.busy || 'idle'} at ${p.x} ${p.y} ${p.z}, ${36 - a.freeSlots()}/36 slots used`; }
+    if (cmd === 'status') { const p = a.feet(); return `${bot.busy || 'idle'} at ${p.x} ${p.y} ${p.z}, standing on ${a.world.get(p.x, p.y - 1, p.z).name}, ${36 - a.freeSlots()}/36 slots used`; }
     if (cmd === 'inv') return a.inv.filter(Boolean).map((s) => `${s.count} ${s.name}`).join(', ') || 'empty';
     if (cmd === 'chests') return a.findContainers(a.feet(), cfg.chestRadius).map((p) => `${p.x} ${p.y} ${p.z}`).join(' | ') || 'none in range';
     if (cmd === 'goto' || cmd === 'come') {
