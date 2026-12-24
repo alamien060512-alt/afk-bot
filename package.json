@@ -10,7 +10,8 @@
   "scripts": {
     "start": "node bot/index.js",
     "test": "node bot/test.js && node builder/test/test.js",
-    "builder": "node builder/index.js"
+    "builder": "node builder/index.js",
+    "check": "node builder/check.js"
   },
   "dependencies": {
     "bedrock-protocol": "^3.62.0",

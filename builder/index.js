@@ -6,7 +6,7 @@ const { Jobs } = require('./jobs');
 const { loadLitematic } = require('./litematic');
 
 const DEFAULTS = {
-  host: '127.0.0.1', port: 19132, name: 'BuilderBot', offline: false, transport: 'raknet', owners: [],
+  host: '127.0.0.1', port: 19132, name: 'BuilderBot', offline: false, transport: 'auto', owners: [],
   chestRadius: 32, schematics: 'schematics', scaffold: ['dirt', 'cobblestone', 'netherrack', 'cobbled_deepslate'], chatReplies: true,
 };
 

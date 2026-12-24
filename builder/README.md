@@ -49,11 +49,12 @@ not the one you play on). Then in game, or in the console without the `!`:
 
 ## Servers
 
-The bot connects over **RakNet** (`"transport": "raknet"`, the default).
+Cannot connect? `npm run check` asks the server which connection type it speaks.
 
-* The official Bedrock Dedicated Server now defaults to `transport=nethernet`, which this bot **cannot join**:
-  set `transport=raknet` in `server.properties`. Recent releases print an error saying players cannot connect
-  in that mode. The bot does connect, but check that your own game still can.
+The bot joins both **NetherNet** (the current official server's default) and **RakNet** servers. With
+`"transport": "auto"` (the default) it works out which; `"nethernet"` or `"raknet"` forces one.
+NetherNet needs the server's port reachable over TCP (the join request) and its UDP ports (the game).
+
 * `"version"` must match the server. The default is the newest the library supports.
 * `"offline": true` skips the Microsoft sign-in, for servers with `online-mode=false`.
 
