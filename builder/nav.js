@@ -26,7 +26,8 @@ class Heap {
 const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 const DIAG = [[1, 1], [1, -1], [-1, 1], [-1, -1]];
 
-// opts: canDig, canPlace (number of scaffold blocks), protect(x,y,z) => true if it must not be dug or filled
+// opts: canDig, canPlace (number of scaffold blocks), protect(x,y,z) => true if it must not be dug
+// (protect does not stop temporary blocks being placed there: they only ever go into empty space)
 function findPath(world, start, isGoal, heuristic, opts = {}) {
   const protect = opts.protect || (() => false);
   const b = (x, y, z) => world.get(x, y, z);
@@ -71,7 +72,7 @@ function findPath(world, start, isGoal, heuristic, opts = {}) {
       best.set(kk, g);
       open.push({ x, y, z, g, f: g + heuristic({ x, y, z }), parent: n, move, digs, place });
     };
-    const placeable = (x, y, z) => opts.canPlace > 0 && replaceable(b(x, y, z)) && !isLava(b(x, y, z).name) && !protect(x, y, z);
+    const placeable = (x, y, z) => opts.canPlace > 0 && replaceable(b(x, y, z)) && !isLava(b(x, y, z).name);
     // a block we stand on may be one this path placed (bridge / pillar)
     const onPlaced = n.place && n.place.y === n.y - 1;
 

@@ -68,6 +68,10 @@ const { createBot, DEFAULTS } = require('../index');
   const up = findPath(world, { x: 0, y: 1, z: 0 }, ...goal(0, 4, 0), { canPlace: 5 });
   assert.strictEqual(up.filter((n) => n.move === 'pillar').length, 3);
 
+  // may not break anything, but may still put temporary blocks down to climb
+  const climb = findPath(world, { x: 0, y: 1, z: 0 }, ...goal(0, 4, 0), { canPlace: 5, canDig: true, protect: () => true });
+  assert.strictEqual(climb.filter((n) => n.move === 'pillar').length, 3);
+
   const p = { x: 0.5, y: 1, z: 0.5, vy: 0, onGround: true };
   world.set(1, 1, 0, stone.id);
   for (let i = 0; i < 30; i++) physics.step(world, p, { x: 1.5, z: 0.5, jump: p.x < 0.8 && p.y < 1.5 });
