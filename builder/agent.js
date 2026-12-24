@@ -82,6 +82,7 @@ class Agent extends EventEmitter {
       if (p.window_id === 'inventory' && p.slot < 36) this.inv[p.slot] = this._item(p.item);
       else if (this.container && p.window_id === this.container.window) this.container.slots[p.slot] = this._item(p.item);
     });
+    c.on('player_hotbar', (p) => { if (p.window_id === 'inventory' && p.selected_slot < 9) this.held = p.selected_slot; });
     c.on('container_open', (p) => {
       // record the window now: its contents can arrive in the same batch of packets
       if (this.container && this.container.window === null && p.window_type !== 'inventory') { this.container.window = p.window_id; this.container.type = p.window_type; }
@@ -395,11 +396,14 @@ class Agent extends EventEmitter {
   }
 
   async emptyHand() {
+    if (!this.inv[this.held]) return;
     const slot = this.inv.slice(0, 9).findIndex((s) => !s);
     this._select(slot >= 0 ? slot : this.held);
   }
 
-  _select(slot) {
+  // Like the game, only tell the server when the slot really changes.
+  _select(slot, always = false) {
+    if (slot === this.held && !always) return;
     this.held = slot;
     this.client.queue('mob_equipment', { runtime_entity_id: this.runtimeId, item: this.inv[slot] ? this.inv[slot].raw : AIR_ITEM, slot, selected_slot: slot, window_id: 'inventory' });
   }
@@ -493,7 +497,7 @@ class Agent extends EventEmitter {
     const d = this._digTicks(this.world.get(p.x, p.y, p.z));
     if (d === null) return false;
     const plan = d === 1 ? { ticks: 1, tool: null } : d;
-    if (plan.tool) await this.equip(plan.tool); else await this.emptyHand();
+    if (plan.tool) await this.equip(plan.tool);             // otherwise dig with whatever is in hand
     this.want = {};
     this.lookAt({ x: p.x + 0.5, y: p.y + 0.5, z: p.z + 0.5 });
     await this.ticks(2);
@@ -523,17 +527,21 @@ class Agent extends EventEmitter {
   swing() { this.client.queue('animate', { action_id: 'swing_arm', runtime_entity_id: this.runtimeId, data: 0, has_swing_source: false }); }
 
   // Send the parts of digging one at a time, to find which one a fussy server rejects. Breaks nothing.
-  async selfTest(report) {
+  async selfTest(report, from = 1) {
     const f = this.feet(), position = { x: f.x, y: f.y - 1, z: f.z };
     const act = async (action) => { this.actions.push({ action, position, face: 1 }); await this.ticks(1); };
     const steps = [
-      ['select the held item', () => this._select(this.held)],
+      ['select the held item', () => {
+        const item = this.inv[this.held];
+        report(`  slot ${this.held + 1}: ${item ? item.name : 'empty'} ${JSON.stringify(item ? item.raw : AIR_ITEM, (k, v) => (typeof v === 'bigint' ? String(v) : v)).slice(0, 700)}`);
+        this._select(this.held, true);
+      }],
       ['look down', () => this.lookAt({ x: position.x + 0.5, y: position.y + 1, z: position.z + 0.5 })],
       ['swing the arm', () => this.swing()],
       ['start breaking, then give up', async () => { await act('start_break'); await act('abort_break'); }],
       ['keep breaking for a moment', async () => { await act('start_break'); await act('continue_break'); await act('continue_break'); await act('abort_break'); }],
     ];
-    for (let i = 0; i < steps.length; i++) {
+    for (let i = from - 1; i < steps.length; i++) {
       report(`test ${i + 1}/${steps.length}: ${steps[i][0]}`);
       await steps[i][1]();
       await this.ticks(60);
